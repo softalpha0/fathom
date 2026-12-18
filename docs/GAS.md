@@ -1,0 +1,101 @@
+# Day 1 checks: gas and HCU
+
+Run on 18 Dec 2026 against BSC testnet (chain 97).
+
+All four checks are done. "Receipt" means a real transaction, linked in [JUDGES.md](JUDGES.md). "Simulated" means `eth_estimateGas` or `eth_simulateV1` against live chain 97 state. HCU figures come from the local FHE mock.
+
+| #   | Check                         | Result                                                    |
+| --- | ----------------------------- | --------------------------------------------------------- |
+| 1   | Hello-FHE counter on chain 97 | **Pass.** Encrypted 40 + 2, user-decrypted 42             |
+| 2   | Wrap USDCMock and MockWBNB    | **Pass.** Both wrapped balances decrypt correctly         |
+| 3   | Gas and HCU                   | **Measured.** 16 orders do not fit in one full settlement |
+| 4   | BNB/USD feed on chain 97      | **Found.** A live Chainlink feed                          |
+
+Reproduce with a funded testnet wallet in `.env`: `pnpm day1:counter`, `pnpm day1:wrap`, `pnpm day1:measure`.
+
+## 1. fhEVM on chain 97
+
+- `ZamaBscConfig` covers chain 97, and its addresses match the docs and have code on-chain.
+- Zama's testnet relayer encrypted values for chain 97 with no API key.
+- The on-chain verifier accepted a valid input proof and rejected a forged handle (revert data `0xb9688461`).
+
+| Step (simulated)                    | Gas     |
+| ----------------------------------- | ------- |
+| Deploy FHECounter                   | 606,401 |
+| `increment` with an encrypted input | 347,793 |
+
+## 2. Tokens and wrappers
+
+The registry, cUSDCMock and USDCMock addresses match the Zama docs. cUSDCMock wraps USDCMock 1:1 with 6 decimals, and `USDCMock.mint` is open to anyone.
+
+| Step (simulated)         | Gas             |
+| ------------------------ | --------------- |
+| Mint / approve USDCMock  | 52,371 / 46,904 |
+| Wrap to cUSDCMock        | 349,352         |
+| Deploy MockWBNB          | 508,134         |
+| Deploy cWBNBMock wrapper | 2,477,310       |
+| Mint / approve MockWBNB  | 68,211 / 46,378 |
+| Wrap to cWBNBMock        | 358,354         |
+
+## 3. Matching cost
+
+Limits read from `HCULimit` on chain 97: **20,000,000 HCU per transaction, 5,000,000 HCU depth**.
+
+One encrypted comparison plus select: **107,032 HCU**, depth 107,000.
+
+"Fills only" computes and stores each fill. "Full" also updates both encrypted balances. Gas is the settlement part only, on chain 97 (simulated). HCU is from the mock.
+
+| Buys + sells | Fills only: gas          | HCU       | Depth     | Full: gas                      | HCU         | Depth     |
+| ------------ | ------------------------ | --------- | --------- | ------------------------------ | ----------- | --------- |
+| 1 + 1        | 332,187                  | 1,155,064 | 690,000   | 821,119                        | 2,857,192   | 1,379,000 |
+| 2 + 2        | 654,384                  | 2,137,128 | 1,071,000 | 1,632,248                      | 5,541,384   | 1,760,000 |
+| 4 + 4        | 1,298,782                | 4,101,256 | 1,833,000 | 3,254,614                      | 10,909,768  | 2,522,000 |
+| 6 + 6        | 1,943,321                | 6,065,384 | 2,595,000 | 4,877,197                      | 16,278,152  | 3,284,000 |
+| 7 + 7        | not probed               | 7,047,448 | 2,976,000 | not probed                     | 18,962,344  | 3,665,000 |
+| 8 + 8        | 2,587,948                | 8,029,512 | 3,357,000 | **reverts, transaction limit** |             |           |
+| 10 + 2       | 1,943,115                | 6,041,384 | 4,119,000 | 4,876,999                      | 16,254,152  | 4,808,000 |
+| 11 + 4       | not probed               | 7,594,480 | 4,571,000 | not probed                     | **reverts** |           |
+| 12 + 4       | 2,587,756                | 8,082,512 | 4,952,000 | **reverts, transaction limit** |             |           |
+| 15 + 1       | **reverts, depth limit** |           |           | **reverts, transaction limit** |             |           |
+
+Reproduce with `pnpm day1:probe` (chain 97) and `pnpm test` (HCU).
+
+### Real receipts
+
+| Transaction                                   | Gas                                                        |
+| --------------------------------------------- | ---------------------------------------------------------- |
+| Place a buy / sell with real encrypted inputs | 489,988 / 436,598                                          |
+| One comparison + select                       | 165,646                                                    |
+| 1 + 1 full settlement                         | 848,505                                                    |
+| 2 + 2 fills only / full                       | 760,055 / 1,675,420                                        |
+| 4 + 4 fills only / full                       | 1,442,961 / 3,273,686                                      |
+| 8 + 8 fills only                              | 2,808,782                                                  |
+| 8 + 8 full                                    | **reverts** in the pre-send simulation, so it was not sent |
+
+These are whole-transaction figures, so they run higher than the settlement-only table above. Each batch's full settlement ran after its fills-only run on the same orders, so it overwrote existing fill slots; a first-time settlement would cost somewhat more.
+
+### What this means for the design
+
+1. **16 orders do not fit in one full settlement.** Either cap a batch at 12 orders, or split settlement: one transaction for fills, then one or more for balances. The split is not built or measured yet.
+2. **Cap each side, not just the batch.** Time priority is a dependent chain that costs 381,000 depth per order. Without a cap, someone could place 13 or more small orders on one side and block the batch from ever settling. Enforce the cap when an order is placed. A cap of 10 per side leaves headroom; 12 is within 1% of the limit.
+3. The benchmark uses a whole-dollar price. A price with cents needs an encrypted division by a plaintext (715,000 HCU each in Zama's table), or amounts scaled to avoid it.
+
+## 4. Price feed
+
+Chainlink BNB / USD, 8 decimals: [`0x2514895c72f50D8bd4B4F9b1110F0D6bD2c97526`](https://testnet.bscscan.com/address/0x2514895c72f50D8bd4B4F9b1110F0D6bD2c97526), listed on Chainlink's BNB Chain Testnet page.
+
+It read **$438.43**, updated 18 Dec 15:22 UTC. The five rounds before that were 2 to 12 minutes apart. BNB does not need a mock feed, but the contract should reject stale prices.
+
+The example ladder in PRD section 3.5 ($590 to $608) does not contain the current price. Centre the ladder on the feed.
+
+## Versions and known issues
+
+- `@fhevm/solidity` 0.14.9, `@fhevm/hardhat-plugin-v3` 0.14.2, `@zama-fhe/sdk` 3.9.2, Hardhat 3.25.0, solc 0.8.27.
+- `@openzeppelin/confidential-contracts` 0.5.3 declares `@fhevm/solidity` 0.11.1 exactly as its peer. It compiles with 0.14.9 and wrapping passes in simulation, but OpenZeppelin does not declare support for that pair.
+- Local decryption tests can fail with `CleartextErrorStartTimestampInFuture` when the machine is busy: the plugin allows only 3 seconds between the clock and the latest local block. Run the suite on its own.
+
+## Sources
+
+- Addresses: https://docs.zama.org/protocol/addresses/testnet/apps and https://docs.zama.org/protocol/addresses/testnet/core
+- HCU limits and costs: https://docs.zama.org/protocol/solidity-guides/fhe-computation-costs/hcu and https://docs.zama.org/protocol/solidity-guides/fhe-computation-costs/costs
+- Price feed: https://docs.chain.link/data-feeds/price-feeds/addresses?network=bnb-chain&networkType=testnet

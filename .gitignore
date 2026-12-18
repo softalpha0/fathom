@@ -1,0 +1,23 @@
+# secrets: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# build output
+artifacts
+cache
+coverage
+dist
+node_modules
+tmp
+fhevmTemp
+types
+ignition/deployments
+
+# misc
+*.log
+*.tsbuildinfo
+.DS_Store
+.next
