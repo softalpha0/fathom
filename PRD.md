@@ -61,6 +61,7 @@ Rules, enforced on encrypted values:
 - **Minimum size:** if `size < MIN_SIZE`, the effective size becomes 0. This blocks probing with tiny orders. The order is never rejected with a revert, because a revert would leak the result.
 - **Funds check:** the effective size is capped by what the trader's locked balance can pay for.
 - The trader can **cancel** an order before its batch settles. A cancel and a fill can never both succeed.
+- **Per-side cap:** at most 6 orders per side per batch (`MAX_ORDERS_PER_SIDE`), enforced when the order is placed. On Day 1 a full settlement of 6 + 6 orders used 16.3M HCU and 8 + 8 exceeded the 20M per-transaction limit (`docs/GAS.md`).
 
 ### 3.4 Matching mode A: midpoint cross (block trades)
 For each batch:
@@ -75,13 +76,14 @@ For each batch:
 Only the fact that a batch settled is public. `Q` stays encrypted.
 
 ### 3.5 Matching mode B: sealed batch auction (price discovery)
-- The market has a price ladder of **K ticks** (MVP: K = 10, e.g. $590 to $608 in $2 steps).
+- The market has a price ladder of **K ticks** (MVP: K = 10 in $2 steps), centred on the Chainlink reference price when the market is deployed. The feed read $438.43 on 18 Dec 2026 (`docs/GAS.md`), so a fixed range such as $590 to $608 would not contain the price.
 - For each tick `k`, compute:
   - encrypted demand `D_k = Σ buy sizes with limit >= k`
   - encrypted supply `S_k = Σ sell sizes with limit <= k`
 - The clearing tick `k*` is the tick that maximizes `min(D_k, S_k)`. Find it with an encrypted running max over the ticks (`FHE.gt` plus `FHE.select` on the value and the index).
 - **Publish only `k*`**, the clearing price, by public decryption. Fill at `k*` in time priority, as in mode A.
 - This is the uniform-price clearing used in Hivebuy, done on encrypted data.
+- Mode B needs its own transactions. Publishing `k*` is a two-step public decryption (`FHE.makePubliclyDecryptable`, decrypt off-chain, then a second transaction checked with `FHE.checkSignatures`), and the K-tick sums have not been measured yet. Plan for one transaction that computes `k*` and one that verifies it and fills, split further if the HCU cost requires it.
 
 ### 3.6 Reference price
 - First choice: a real BNB/USD feed on BSC testnet, such as Chainlink, if one exists. **Check this on Day 1.**
@@ -165,7 +167,7 @@ Each attack is an automated test, **a run on BSC testnet with its tx hash record
 | When | Goal |
 |---|---|
 | **Sun 20 – Mon 21 Dec** | Day 1 checks, repo, toolchain, CI skeleton (section 12) |
-| **Mon 21 – Sun 27 Dec** | Smallest working vault + mode A with unit tests, **live on BSC testnet by Sun 27 Dec** (one deposit, one 1-vs-1 match, one withdraw, tx hashes recorded). Then cancel + ACL. **Tue 22 Dec 11:00 Lagos: Zama office hours.** Ask: "Is a confidential order book / batch auction a good fit for this track?", "What are the HCU limits on BSC testnet?" and "Can the relayer SDK encrypt inputs server-side for a no-wallet demo?" |
+| **Mon 21 – Sun 27 Dec** | Smallest working vault + mode A with unit tests, **live on BSC testnet by Sun 27 Dec** (one deposit, one 1-vs-1 match, one withdraw, tx hashes recorded). Then cancel + ACL. **Tue 22 Dec 11:00 Lagos: Zama office hours.** Ask: "Is a confidential order book / batch auction a good fit for this track?", "What are the HCU limits on BSC testnet?" (Day 1 read 20M per transaction and 5M depth from the chain; ask whether they will change) and "Can the relayer SDK encrypt inputs server-side for a no-wallet demo?" |
 | **Mon 28 Dec – Sun 3 Jan** | Batching at N orders, attack tests on testnet, reference-matcher check, real BSC sandwich fixtures, start web app |
 | **Mon 4 – Sun 10 Jan** | Web app incl. split-screen view and "Two traders", demo bots, `verify` script, measured cost, mode B (stretch), user interview(s) |
 | **Mon 11 – Wed 13 Jan** | Health check green, generated proof table, attack clips, 3-min video, X thread, README with judges' table, freeze |
@@ -208,7 +210,7 @@ Ideas taken from a first-place entry (Jennycruzy's "elsewhere"): the build wins 
 | **Reference matcher** | Plain-text matcher in the tests; Fathom's encrypted fills must equal it | "N of N batches matched" in the scoreboard |
 | **`pnpm verify`** | Script with no keys and nothing private: reads public BSC testnet RPC, checks every recorded address has code, every recorded tx succeeded as recorded, every attack run is on chain, and order sizes and limits in calldata and storage are ciphertext handles, never plain numbers | Prints "N checks passed, 0 failed", exit code 0 |
 | **Generated proof table** | `evidence/proof.ts` writes the README "Measured" table between `<!-- proof:start -->` and `<!-- proof:end -->` from data files. Never typed by hand | CI fails if the table is out of date |
-| **Measured cost** | Gas and HCU per deposit, per order and per batch of 4, 8 and 16 orders, from real testnet receipts | Table in `docs/GAS.md` and the proof table |
+| **Measured cost** | Gas and HCU per deposit, per order and per batch of 4, 8 and 12 orders (12 is the 6-per-side cap; 16 does not fit one settlement), from real testnet receipts | Table in `docs/GAS.md` and the proof table |
 | **Health check** | Script that checks the price feed, vault, market, demo bots and balances before a demo; refuses to run if anything is unfunded or stale | Green before the video and before submitting |
 | **CI** | On every push: build, unit tests, attack suite, reference-matcher check, Slither (fail on high), proof table in sync | Badge green on the final commit |
 | **Honest labels** | Anything replayed, mocked or simulated says so where it is shown, not only in the README | Reviewed at freeze |

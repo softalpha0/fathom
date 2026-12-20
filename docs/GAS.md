@@ -79,7 +79,7 @@ These are whole-transaction figures, so they run higher than the settlement-only
 ### What this means for the design
 
 1. **16 orders do not fit in one full settlement.** Either cap a batch at 12 orders, or split settlement: one transaction for fills, then one or more for balances. The split is not built or measured yet.
-2. **Cap each side, not just the batch.** Time priority is a dependent chain that costs 381,000 depth per order. Without a cap, someone could place 13 or more small orders on one side and block the batch from ever settling. Enforce the cap when an order is placed. A cap of 10 per side leaves headroom; 12 is within 1% of the limit.
+2. **Cap each side, not just the batch.** Time priority is a dependent chain that costs 381,000 depth per order. Without a cap, someone could place 13 or more small orders on one side and block the batch from ever settling. Enforce the cap when an order is placed. For fills only, 10 per side leaves headroom and 12 is within 1% of the depth limit. A full settlement is tighter: 6 + 6 uses 16,278,152 HCU and 7 + 7 uses 18,962,344, within about 5% of the transaction limit. **The MVP caps each side at 6.**
 3. The benchmark uses a whole-dollar price. A price with cents needs an encrypted division by a plaintext (715,000 HCU each in Zama's table), or amounts scaled to avoid it.
 
 ## 4. Price feed

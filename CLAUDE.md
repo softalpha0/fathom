@@ -39,7 +39,7 @@ Useful references:
 - **Division and multiplication:** dividing an encrypted value by an encrypted value is not allowed. Dividing or multiplying by a plaintext is fine (for example a quote amount = size × public price).
 - **Overflow:** confidential tokens use **at most 6 decimals** on the encrypted side, and `euint64` overflows silently. Bound sizes and prices and test the limits.
 - **Public results** (the mode-B clearing tick): `FHE.makePubliclyDecryptable`, then decrypt off-chain, then a second transaction verified with `FHE.checkSignatures`. It's a two-step flow; design for it.
-- **Compute limits:** every FHE operation costs HCU, and each transaction has a cap. Keep loops bounded (`MAX_ORDERS_PER_BATCH`, `K` ticks) and measure.
+- **Compute limits:** every FHE operation costs HCU, and each transaction has a cap. Keep loops bounded (`MAX_ORDERS_PER_SIDE` = 6, `K` ticks) and measure. Day 1 limits on chain 97: 20M HCU per transaction, 5M depth.
 
 ## Architecture (MVP)
 
@@ -118,7 +118,7 @@ Judges should be able to check every claim themselves. Build these alongside the
 - **Attacks on testnet:** each attack in PRD section 5 also runs on BSC testnet with its tx hash recorded. The scoreboard counts testnet runs only.
 - **`pnpm verify`:** reads public RPC only, no keys. Checks every recorded address has code, every recorded tx succeeded as recorded, every attack run is on chain, and order sizes and limits appear on chain only as ciphertext handles, never plain numbers. Ends with "N checks passed, 0 failed" and exit code 0 (1 on any failure). Document it in `docs/VERIFY.md`.
 - **Generated proof table:** `pnpm proof` writes the README table between `<!-- proof:start -->` and `<!-- proof:end -->`.
-- **Measured cost:** gas and HCU per deposit, per order and per batch of 4, 8 and 16 orders, from real testnet receipts, in `docs/GAS.md` and the proof table.
+- **Measured cost:** gas and HCU per deposit, per order and per batch of 4, 8 and 12 orders (6 per side is the cap; 16 does not fit one settlement), from real testnet receipts, in `docs/GAS.md` and the proof table.
 - **Health check + demo bots:** `pnpm health` must be green before the video and before submitting. The bots are an ordinary trader with no special rights; say so in the README.
 - **CI** (`.github/workflows/ci.yml`), on every push: build, unit tests, attack suite, reference-matcher check, Slither (fail on high; triage the rest in `docs/`), and a check that the proof table is in sync with `evidence/data`.
 
