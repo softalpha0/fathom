@@ -1,17 +1,26 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {FHE, ebool, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
+import {FHE, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 import {ZamaBscConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {IERC7984} from "@openzeppelin/confidential-contracts/interfaces/IERC7984.sol";
-import {IERC7984Receiver} from "@openzeppelin/confidential-contracts/interfaces/IERC7984Receiver.sol";
 import {Ownable, Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 
 /// @title FathomVault
 /// @notice Holds confidential ERC-7984 tokens and keeps an encrypted balance per trader per token.
-/// Markets registered by the owner can move funds between a balance and an order; nobody else can.
-/// The owner can register tokens and markets but cannot read or move any balance.
-contract FathomVault is ZamaBscConfig, IERC7984Receiver, Ownable2Step {
+/// @dev Owner powers are limited to listing tokens and registering markets. The owner cannot read, lock or move
+/// any balance: no handle is ever allowed to the owner, and only registered markets can call `lock` and `credit`.
+///
+/// ERC-7984 API used (OpenZeppelin Confidential Contracts 0.5.3,
+/// https://docs.openzeppelin.com/confidential-contracts/api/token and
+/// https://docs.zama.org/protocol/tokens/confidential-wrapper):
+/// - `setOperator(address operator, uint48 until)`: the trader makes this vault an operator before depositing.
+/// - `confidentialTransferFrom(address from, address to, euint64 amount) returns (euint64 transferred)`:
+///   needs the caller to be allowed on `amount` and to be an operator of `from`. On a short balance it does not
+///   revert: it moves 0 (`ERC7984._update` uses `FHESafeMath.tryDecrease`). The caller gets transient access
+///   to `transferred`.
+/// - `confidentialTransfer(address to, euint64 amount) returns (euint64)`: same rules, from this vault.
+contract FathomVault is ZamaBscConfig, Ownable2Step {
     uint256 public constant MAX_AUDITORS = 3;
 
     address[] private _tokens;
@@ -56,33 +65,33 @@ contract FathomVault is ZamaBscConfig, IERC7984Receiver, Ownable2Step {
 
     // ------------------------------------------------------- deposit / withdraw
 
-    /// @notice Deposit by calling `token.confidentialTransferAndCall(vault, amount, proof, "")`.
-    /// The token calls this back with the amount it actually moved.
-    function onConfidentialTransferReceived(
-        address,
-        address from,
-        euint64 amount,
-        bytes calldata
-    ) external returns (ebool) {
-        require(isToken[msg.sender], UnsupportedToken(msg.sender));
-        _credit(from, msg.sender, amount);
-        emit Deposited(from, msg.sender);
-        ebool accepted = FHE.asEbool(true);
-        FHE.allowThis(accepted);
-        FHE.allowTransient(accepted, msg.sender);
-        return accepted;
+    /// @notice Pulls `amount` of `token` from the caller and credits what actually arrived.
+    /// The caller must first call `token.setOperator(vault, until)`. If the token balance is short, the token
+    /// moves 0 and 0 is credited; nothing reverts on the encrypted amount.
+    function deposit(
+        address token,
+        externalEuint64 amount,
+        bytes calldata inputProof
+    ) external returns (euint64 credited) {
+        require(isToken[token], UnsupportedToken(token));
+        euint64 requested = FHE.fromExternal(amount, inputProof);
+        FHE.allowTransient(requested, token);
+        credited = IERC7984(token).confidentialTransferFrom(msg.sender, address(this), requested);
+        _setBalance(msg.sender, token, FHE.add(_balances[msg.sender][token], credited));
+        emit Deposited(msg.sender, token);
     }
 
-    /// @notice Withdraws up to `amount` of the caller's available balance. Never reverts on an encrypted
-    /// condition: asking for more than the balance withdraws the whole balance.
+    /// @notice Withdraws `amount`, clamped to the caller's free balance. Funds locked in open orders are not part
+    /// of the balance. Asking for more than the balance withdraws the whole balance; nothing reverts on it.
     function withdraw(
         address token,
         externalEuint64 amount,
         bytes calldata inputProof
     ) external returns (euint64 withdrawn) {
         require(isToken[token], UnsupportedToken(token));
+        euint64 requested = FHE.fromExternal(amount, inputProof);
         euint64 balance = _balances[msg.sender][token];
-        withdrawn = FHE.min(FHE.fromExternal(amount, inputProof), balance);
+        withdrawn = FHE.select(FHE.le(requested, balance), requested, balance);
         _setBalance(msg.sender, token, FHE.sub(balance, withdrawn));
         FHE.allowThis(withdrawn);
         FHE.allow(withdrawn, msg.sender);
@@ -93,28 +102,32 @@ contract FathomVault is ZamaBscConfig, IERC7984Receiver, Ownable2Step {
 
     // -------------------------------------------------------------- markets
 
-    /// @notice Moves up to `amount` from a trader's balance into an order. Returns what was moved.
-    function reserve(address trader, address token, euint64 amount) external onlyMarket returns (euint64 reserved) {
+    /// @notice Moves up to `amount` from a trader's free balance into an order, clamped to the balance.
+    /// Returns what was locked, allowed to the market and the trader.
+    function lock(address trader, address token, euint64 amount) external onlyMarket returns (euint64 locked) {
         require(isToken[token], UnsupportedToken(token));
         require(FHE.isAllowed(amount, msg.sender), NotAllowed(msg.sender));
         euint64 balance = _balances[trader][token];
-        reserved = FHE.min(amount, balance);
-        _setBalance(trader, token, FHE.sub(balance, reserved));
-        FHE.allowThis(reserved);
-        FHE.allow(reserved, msg.sender);
-        FHE.allow(reserved, trader);
+        locked = FHE.select(FHE.le(amount, balance), amount, balance);
+        _setBalance(trader, token, FHE.sub(balance, locked));
+        FHE.allowThis(locked);
+        FHE.allow(locked, msg.sender);
+        FHE.allow(locked, trader);
     }
 
-    /// @notice Credits a fill or a refund to a trader. The market must grant this vault transient access first.
+    /// @notice Credits a fill, a refund or an unlock to a trader's free balance. The market must give this vault
+    /// transient access to `amount` first.
     function credit(address trader, address token, euint64 amount) external onlyMarket {
         require(isToken[token], UnsupportedToken(token));
         require(FHE.isAllowed(amount, msg.sender), NotAllowed(msg.sender));
-        _credit(trader, token, amount);
+        _setBalance(trader, token, FHE.add(_balances[trader][token], amount));
     }
 
     // ------------------------------------------------------------- auditors
+    // Auditor UI is a stretch goal; the contract side is here because it is a few lines and is tested.
 
-    /// @notice Lets `auditor` decrypt the caller's balances now and from now on. View rights only.
+    /// @notice Lets `auditor` decrypt the caller's balances now and from now on. View rights only: an auditor
+    /// cannot call `withdraw` for the trader, and markets only act for `msg.sender`.
     function grantAuditor(address auditor) external {
         require(auditor != address(0) && auditor != msg.sender, InvalidAuditor(auditor));
         address[] storage list = _auditors[msg.sender];
@@ -128,8 +141,8 @@ contract FathomVault is ZamaBscConfig, IERC7984Receiver, Ownable2Step {
         emit AuditorGranted(msg.sender, auditor);
     }
 
-    /// @notice Stops sharing new values with `auditor`. Values already shared stay readable to them:
-    /// the FHE access list has no way to take back a grant.
+    /// @notice Stops sharing new values with `auditor`. Values already shared stay readable to them: the FHE
+    /// access list cannot take back a grant.
     function revokeAuditor(address auditor) external {
         address[] storage list = _auditors[msg.sender];
         for (uint256 i = 0; i < list.length; i++) {
@@ -158,10 +171,7 @@ contract FathomVault is ZamaBscConfig, IERC7984Receiver, Ownable2Step {
 
     // ------------------------------------------------------------- internal
 
-    function _credit(address trader, address token, euint64 amount) internal {
-        _setBalance(trader, token, FHE.add(_balances[trader][token], amount));
-    }
-
+    /// @dev Every balance write: this contract, the trader and the trader's auditors. Never the owner.
     function _setBalance(address trader, address token, euint64 value) internal {
         _balances[trader][token] = value;
         FHE.allowThis(value);

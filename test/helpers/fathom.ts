@@ -1,16 +1,20 @@
 import { network } from 'hardhat';
 
-import type { MarketParams } from '../reference/matcher.ts';
+import type { Ladder } from '../reference/matcher.ts';
 
-export const PARAMS: MarketParams = { ladderFloor: 400n, tickSize: 1n, minSize: 1_000n };
-export const BATCH_SECONDS = 60n;
-export const MAX_PRICE_AGE = 3600n;
-export const FEED_PRICE = 438n; // whole dollars; the mock feed reports it with 8 decimals
-export const PRICE_TICK = Number(FEED_PRICE - PARAMS.ladderFloor); // 38
+// K = 10 ticks, $2 apart, from $428: the ladder is $428..$446, and a $438 feed sits exactly on tick 5.
+export const LADDER: Ladder = { basePrice: 428n, tickSize: 2n, numTicks: 10 };
+export const FEED_PRICE = 438n; // whole dollars
+export const FEED_ANSWER = FEED_PRICE * 10n ** 8n; // the mock feed reports 8 decimals, like Chainlink
+export const PRICE_TICK = 5;
+export const BATCH_SECONDS = 300n;
+export const MAX_PRICE_AGE = 7200n;
 
 type Conn = Awaited<ReturnType<typeof network.create>>;
 export type Wallet = Awaited<ReturnType<Conn['viem']['getWalletClients']>>[number];
 type Hex = `0x${string}`;
+
+const OPERATOR_UNTIL = 2 ** 48 - 1; // uint48 max: the vault stays an operator
 
 /** Deploys tokens, vault, mock feed and market on a fresh local chain with the FHE mock. */
 export async function deployFathom() {
@@ -30,17 +34,15 @@ export async function deployFathom() {
     'cQUOTE',
   ]);
   const vault = await viem.deployContract('FathomVault', [owner.account.address]);
-  const feed = await viem.deployContract('MockPriceFeed', [FEED_PRICE * 10n ** 8n]);
+  const feed = await viem.deployContract('MockPriceFeed', [FEED_ANSWER]);
   const market = await viem.deployContract('FathomMarket', [
     vault.address,
     base.address,
     quote.address,
     feed.address,
-    PARAMS.ladderFloor,
-    PARAMS.tickSize,
-    PARAMS.minSize,
-    BATCH_SECONDS,
-    MAX_PRICE_AGE,
+    LADDER.basePrice,
+    LADDER.tickSize,
+    LADDER.numTicks,
   ]);
   await vault.write.addToken([base.address]);
   await vault.write.addToken([quote.address]);
@@ -57,15 +59,21 @@ export async function deployFathom() {
     return { handle: encryptedValues[0], inputProof };
   }
 
-  /** Wraps fresh test tokens and deposits them into the vault with one confidential transfer. */
-  async function deposit(user: Wallet, asset: 'base' | 'quote', amount: bigint) {
+  /**
+   * Wraps `amount` fresh test tokens, makes the vault an operator, then asks the vault to pull `request`
+   * (default: the same amount). The vault credits only what the token actually moved.
+   */
+  async function deposit(user: Wallet, asset: 'base' | 'quote', amount: bigint, request = amount) {
     const { erc20, wrapper } = tokens[asset];
     const as = { account: user.account };
-    await erc20.write.mint([user.account.address, amount], as);
-    await erc20.write.approve([wrapper.address, amount], as);
-    await wrapper.write.wrap([user.account.address, amount], as);
-    const { handle, inputProof } = await encrypt64(wrapper.address, user, amount);
-    return wrapper.write.confidentialTransferAndCall([vault.address, handle, inputProof, '0x'], as);
+    if (amount > 0n) {
+      await erc20.write.mint([user.account.address, amount], as);
+      await erc20.write.approve([wrapper.address, amount], as);
+      await wrapper.write.wrap([user.account.address, amount], as);
+    }
+    await wrapper.write.setOperator([vault.address, OPERATOR_UNTIL], as);
+    const { handle, inputProof } = await encrypt64(vault.address, user, request);
+    return vault.write.deposit([wrapper.address, handle, inputProof], as);
   }
 
   async function place(user: Wallet, isBuy: boolean, size: bigint, tick: number) {
@@ -100,7 +108,7 @@ export async function deployFathom() {
     if (closesAt > now) await testClient.setNextBlockTimestamp({ timestamp: closesAt });
     await testClient.mine({ blocks: 1 });
     // Keep the feed fresh relative to the new block time.
-    await feed.write.set([FEED_PRICE * 10n ** 8n]);
+    await feed.write.set([FEED_ANSWER]);
     return batch;
   }
 
@@ -130,6 +138,13 @@ export async function deployFathom() {
     return decrypt64(handle, vault.address, user);
   };
 
+  /** The trader's confidential token balance outside the vault. */
+  const tokenBalance = async (user: Wallet, asset: 'base' | 'quote') => {
+    const { wrapper } = tokens[asset];
+    const handle = await wrapper.read.confidentialBalanceOf([user.account.address]);
+    return decrypt64(handle, wrapper.address, user);
+  };
+
   const fillOf = async (orderId: bigint, user: Wallet) => {
     const [, , , fill] = await market.read.orderHandles([orderId]);
     return decrypt64(fill, market.address, user);
@@ -154,6 +169,7 @@ export async function deployFathom() {
     decrypt64,
     decrypt8,
     balanceOf,
+    tokenBalance,
     fillOf,
   };
 }
