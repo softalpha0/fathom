@@ -42,9 +42,6 @@ importers:
       '@zama-fhe/sdk':
         specifier: ^3.9.2
         version: 3.9.2(ethers@6.17.0)(typescript@6.0.3)(viem@2.55.19(typescript@6.0.3)(zod@3.25.76))
-      dotenv:
-        specifier: ^18.0.10
-        version: 18.0.10
       eslint:
         specifier: ^10.13.0
         version: 10.17.0
@@ -848,11 +845,6 @@ packages:
 
   deep-is@0.1.4:
     resolution: {integrity: sha512-oIPzksmTg4/MriiaYGO+okXDT7ztn/w3Eptv/+gSIdMdKsJo0u4CfYNFJPy+4SKMuCqGw2wxnA+URMg3t8a/bQ==}
-
-  dotenv@18.0.10:
-    resolution: {integrity: sha512-89FAA1xchzK2mxVWdr5F/0rldwiueXs6zJM86rO66EzekR1iBdiXRthyG+m5GvkJaFH3C2LESzamTkgndmLT2A==}
-    engines: {node: '>=12'}
-    hasBin: true
 
   encrypted-types@0.0.4:
     resolution: {integrity: sha512-f55ccBBUwvqWqr3ymAVOLZ6bzjsSQZlDN0GcKFmzkvTpml4Vm3Y6BCaHhCuW/ctrabTJJ3DFnUsjtFOpokJUaQ==}
@@ -2066,8 +2058,6 @@ snapshots:
       ms: 2.1.3
 
   deep-is@0.1.4: {}
-
-  dotenv@18.0.10: {}
 
   encrypted-types@0.0.4: {}
 

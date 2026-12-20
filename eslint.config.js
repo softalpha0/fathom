@@ -1,7 +1,14 @@
 import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
-const typescriptFiles = ['hardhat.config.ts', 'ignition/**/*.ts', 'scripts/**/*.ts', 'tasks/**/*.ts', 'test/**/*.ts'];
+const typescriptFiles = [
+  'hardhat.config.ts',
+  'ignition/**/*.ts',
+  'scripts/**/*.ts',
+  'tasks/**/*.ts',
+  'test/**/*.ts',
+  'evidence/**/*.ts',
+];
 
 export default [
   {
@@ -35,7 +42,7 @@ export default [
   },
   {
     // Command-line scripts print gas figures and decrypted values.
-    files: ['scripts/**/*.ts'],
+    files: ['scripts/**/*.ts', 'evidence/**/*.ts', 'test/**/*.ts'],
     rules: {
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true, allowBoolean: true }],
     },

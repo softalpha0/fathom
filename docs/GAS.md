@@ -2,7 +2,7 @@
 
 Run on 18 Dec 2026 against BSC testnet (chain 97).
 
-All four checks are done. "Receipt" means a real transaction, linked in [JUDGES.md](JUDGES.md). "Simulated" means `eth_estimateGas` or `eth_simulateV1` against live chain 97 state. HCU figures come from the local FHE mock.
+All six checks are done. Checks 5 and 6 were added on 20 Dec 2026. "Receipt" means a real transaction, linked in [JUDGES.md](JUDGES.md). "Simulated" means `eth_estimateGas` or `eth_simulateV1` against live chain 97 state. HCU figures come from the local FHE mock.
 
 | #   | Check                         | Result                                                    |
 | --- | ----------------------------- | --------------------------------------------------------- |
@@ -10,6 +10,8 @@ All four checks are done. "Receipt" means a real transaction, linked in [JUDGES.
 | 2   | Wrap USDCMock and MockWBNB    | **Pass.** Both wrapped balances decrypt correctly         |
 | 3   | Gas and HCU                   | **Measured.** 16 orders do not fit in one full settlement |
 | 4   | BNB/USD feed on chain 97      | **Found.** A live Chainlink feed                          |
+| 5   | Encrypt inputs server-side    | **Pass.** Node encrypts with no wallet; proof accepted    |
+| 6   | CI skeleton                   | **Added.** Build, lint, typecheck and tests on every push |
 
 Reproduce with a funded testnet wallet in `.env`: `pnpm day1:counter`, `pnpm day1:wrap`, `pnpm day1:measure`.
 
@@ -88,11 +90,22 @@ It read **$438.43**, updated 18 Dec 15:22 UTC. The five rounds before that were 
 
 The example ladder in PRD section 3.5 ($590 to $608) does not contain the current price. Centre the ladder on the feed.
 
+## 5. Server-side encryption
+
+The Zama SDK encrypts from Node with no browser and no wallet. `scripts/day1/probe.ts` builds the SDK with the `node()` relayer from `@zama-fhe/sdk/node` and a wallet client that has no account (`readOnlySdk()` in `scripts/lib/chain.ts`). It encrypted an input for a contract address and the testnet input verifier accepted the proof (simulated, 470,902 gas), while a forged handle was rejected. Every testnet script since then encrypts the same way.
+
+So the "Place a demo order for me" button can stay. The proof is bound to one user address and one contract, so the server must place the order from its own wallet: the order belongs to the server, not the visitor.
+
+## 6. CI
+
+`.github/workflows/ci.yml` runs on every push and pull request: install with the locked versions, compile, lint, typecheck and `hardhat test` (unit, attack, reference and HCU tests on the FHE mock). Slither and the proof-table check are still to come.
+
 ## Versions and known issues
 
 - `@fhevm/solidity` 0.14.9, `@fhevm/hardhat-plugin-v3` 0.14.2, `@zama-fhe/sdk` 3.9.2, Hardhat 3.25.0, solc 0.8.27.
 - `@openzeppelin/confidential-contracts` 0.5.3 declares `@fhevm/solidity` 0.11.1 exactly as its peer. It compiles with 0.14.9 and wrapping passes in simulation, but OpenZeppelin does not declare support for that pair.
-- Local decryption tests can fail with `CleartextErrorStartTimestampInFuture` when the machine is busy: the plugin allows only 3 seconds between the clock and the latest local block. Run the suite on its own.
+- Local decryption tests can fail with `CleartextErrorStartTimestampInFuture`: the plugin checks a decryption's start time against the latest local block, which only moves when a block is mined. The Fathom test helper mines a block before each decryption, which fixes it.
+- Some public RPCs drop old receipts (`bsc-testnet-rpc.publicnode.com` no longer returns the 18 Dec ones). `pnpm verify` uses BNB Chain's own endpoint for that reason.
 
 ## Sources
 
