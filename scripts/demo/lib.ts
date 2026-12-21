@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 import type { Abi, Address, Hex } from 'viem';
-import { parseEther } from 'viem';
+import { parseEther, parseEventLogs, type TransactionReceipt } from 'viem';
 
 import {
   artifact,
@@ -37,6 +37,22 @@ export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export const chainNow = async () => (await publicClient.getBlock()).timestamp;
 export const read = async <T>(c: Contract, functionName: string, args: readonly unknown[] = []) =>
   (await publicClient.readContract({ address: c.address, abi: c.abi, functionName, args })) as T;
+
+interface MarketEvents {
+  OrderPlaced: { orderId: bigint; batchId: bigint };
+  BatchSettled: { price: bigint };
+}
+
+/**
+ * The arguments of one of the market's events in a receipt. Read results this way right after a transaction: public
+ * RPCs balance load across nodes, and a node that is a block behind returns old state.
+ */
+export function eventArgs<K extends keyof MarketEvents>(receipt: TransactionReceipt, eventName: K): MarketEvents[K] {
+  const [event] = parseEventLogs({ abi: marketAbi, logs: receipt.logs, eventName }) as unknown as {
+    args: MarketEvents[K];
+  }[];
+  return event.args;
+}
 
 /** Alice is DEPLOYER_PRIVATE_KEY; Bob is TRADER_PRIVATE_KEY (`pnpm wallet:trader` creates it). */
 export async function parties() {
@@ -163,6 +179,36 @@ export async function deposit(p: Party, who: string, vault: Contract, asset: 'ba
   );
 }
 
+/** Encrypts size and limit for one order. Slow next to sending it, so batches are encrypted before the window. */
+export async function encryptOrder(p: Party, market: Contract, size: bigint, tick: number) {
+  return p.sdk.encrypt({
+    values: [
+      { value: size, type: 'euint64' },
+      { value: BigInt(tick), type: 'euint8' },
+    ],
+    contractAddress: market.address,
+    userAddress: p.account.address,
+  });
+}
+
+export async function sendOrder(
+  p: Party,
+  label: string,
+  market: Contract,
+  isBuy: boolean,
+  { encryptedValues, inputProof }: Awaited<ReturnType<typeof encryptOrder>>,
+) {
+  const receipt = await p.send(
+    market.address,
+    market.abi,
+    'placeOrder',
+    [isBuy, ...encryptedValues, inputProof],
+    label,
+  );
+  const { orderId, batchId } = eventArgs(receipt, 'OrderPlaced');
+  return { id: orderId, batch: batchId, hash: receipt.transactionHash };
+}
+
 export async function placeOrder(
   p: Party,
   label: string,
@@ -171,23 +217,7 @@ export async function placeOrder(
   size: bigint,
   tick: number,
 ) {
-  const { encryptedValues, inputProof } = await p.sdk.encrypt({
-    values: [
-      { value: size, type: 'euint64' },
-      { value: BigInt(tick), type: 'euint8' },
-    ],
-    contractAddress: market.address,
-    userAddress: p.account.address,
-  });
-  const id = await read<bigint>(market, 'orderCount');
-  const receipt = await p.send(
-    market.address,
-    market.abi,
-    'placeOrder',
-    [isBuy, ...encryptedValues, inputProof],
-    label,
-  );
-  return { id, hash: receipt.transactionHash };
+  return sendOrder(p, label, market, isBuy, await encryptOrder(p, market, size, tick));
 }
 
 export async function withdraw(p: Party, who: string, vault: Contract, asset: 'base' | 'quote', amount: bigint) {
@@ -224,7 +254,8 @@ export async function settleWhenClosed(p: Party, market: Contract, batch: bigint
     console.log(`waiting ${left} s for batch ${batch} to close`);
     await sleep(15_000);
   }
-  return p.send(market.address, market.abi, 'settle', [batch], label);
+  const receipt = await p.send(market.address, market.abi, 'settle', [batch], label);
+  return { receipt, price: eventArgs(receipt, 'BatchSettled').price };
 }
 
 export async function decrypt(p: Party, handle: Hex, contractAddress: Address): Promise<bigint> {

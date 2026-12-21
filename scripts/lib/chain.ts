@@ -20,7 +20,8 @@ export const RPC_URL = process.env.BSC_TESTNET_RPC_URL || 'https://data-seed-pre
 export const CUSDC_MOCK = '0xbD875FBC6048461f703691793049Da082CeF9e78';
 export const USDC_MOCK = '0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC';
 
-const transport = http(RPC_URL, { retryCount: 5, timeout: 60_000 });
+// Waits 1, 2, 4 ... 32 s between tries: about a minute of lost connection does not end a run.
+const transport = http(RPC_URL, { retryCount: 6, retryDelay: 1000, timeout: 60_000 });
 export const publicClient = createPublicClient({ chain: bscTestnet, transport });
 
 const zamaChain = { ...zamaBscTestnet, network: RPC_URL };

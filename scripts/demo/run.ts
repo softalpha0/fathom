@@ -44,12 +44,10 @@ const sell = await placeOrder(bob, 'Bob: place sell (size, limit encrypted)', ma
 const extra = await placeOrder(alice, 'Alice: place a second buy', market, true, CANCELLED, TOP_TICK);
 await alice.send(market.address, market.abi, 'cancelOrder', [extra.id], 'Alice: cancel the second buy');
 for (const o of [buy, sell, extra]) {
-  const [, b] = await read<[string, bigint]>(market, 'orderInfo', [o.id]);
-  if (b !== batch) throw new Error(`order ${o.id} landed in batch ${b}, not ${batch}; run again`);
+  if (o.batch !== batch) throw new Error(`order ${o.id} landed in batch ${o.batch}, not ${batch}; run again`);
 }
 
-await settleWhenClosed(alice, market, batch, `settle batch ${batch}`);
-const [, price] = await read<[boolean, bigint]>(market, 'batchInfo', [batch]);
+const { price } = await settleWhenClosed(alice, market, batch, `settle batch ${batch}`);
 
 const fillOf = async (p: Party, id: bigint) =>
   decrypt(p, (await read<Hex[]>(market, 'orderHandles', [id]))[3], market.address);

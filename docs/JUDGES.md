@@ -1,8 +1,77 @@
 # Testnet evidence
 
-BSC testnet (chain 97). These are the Day 1 feasibility checks from 18 Dec 2026, not the Fathom market. Deposit, order, settle and withdraw transactions will be added when those contracts exist.
+BSC testnet (chain 97). `pnpm verify` re-checks every contract and transaction here against the chain, with no keys.
 
-## Contracts
+## Fathom market
+
+The vault and the mode A market, live on BSC testnet. Order sizes and limits were encrypted with Zama's relayer SDK. The tokens are test mocks with no value; the price is Chainlink's testnet BNB / USD feed.
+
+| Contract                               | Address                                                                                                                        | Ladder                                                 |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| FathomVault                            | [`0x71ed61bf5c4d4b604b28f8e87d61480177cd2090`](https://testnet.bscscan.com/address/0x71ed61bf5c4d4b604b28f8e87d61480177cd2090) |                                                        |
+| FathomMarket (end-to-end run)          | [`0x1a0ad658b917db27b2f1effd027986e83c51beae`](https://testnet.bscscan.com/address/0x1a0ad658b917db27b2f1effd027986e83c51beae) | $440 to $458, $2 steps, set when the feed read $449.06 |
+| FathomMarket (settlement measurements) | [`0xe72bcac7193619d84a7327a6067039471bee724b`](https://testnet.bscscan.com/address/0xe72bcac7193619d84a7327a6067039471bee724b) | $428 to $446, $2 steps, set when the feed read $437.16 |
+
+A market can only settle while the feed is inside its ladder, and the ladder is fixed when the market is deployed. On 21 Dec the feed was below the first market's $440 floor, so settlement reverted there and its three open orders were cancelled, which unlocked their funds ([`0x35cea4fc…`](https://testnet.bscscan.com/tx/0x35cea4fc07720c32058c7d2368072d562c69309a77b859e9c4bd5a6053f5fc8a), [`0x5504f038…`](https://testnet.bscscan.com/tx/0x5504f0387bc247cc822f4bef33e68aed4242926d060022c7793f62234ced6e2e), [`0x2716d955…`](https://testnet.bscscan.com/tx/0x2716d955a140d7a29f76bd3e5b660a3840784b6f3683b0b5fc31e0116cc5678f)).
+
+### End-to-end run
+
+`pnpm demo:run`, 2026-12-20 23:26 UTC. Record: [demo-run-2026-12-20.json](../evidence/data/testnet/demo-run-2026-12-20.json). Alice is [`0x9E684d923a3294F977aE454167c64E97daB83aF2`](https://testnet.bscscan.com/address/0x9E684d923a3294F977aE454167c64E97daB83aF2) and Bob is [`0xB5fC593d55dEa616962DC4A8F6510F5fFD39609F`](https://testnet.bscscan.com/address/0xB5fC593d55dEa616962DC4A8F6510F5fFD39609F).
+
+| Step                                     | Gas       | Transaction                                                                                                        |
+| ---------------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------ |
+| deploy FathomVault                       | 1,563,389 | [`0x83d5d3b9…`](https://testnet.bscscan.com/tx/0x83d5d3b9dec4aeee330029a56017c02be7c44696a6f30138e1d8b11f903fa5ac) |
+| deploy FathomMarket                      | 2,384,164 | [`0xc718a50e…`](https://testnet.bscscan.com/tx/0xc718a50e1124a2c580b1eb413d78ce478d4d904bfb4dcd99d85a67926aecfcee) |
+| vault.addToken(cWBNBMock)                | 91,749    | [`0xf4a526ad…`](https://testnet.bscscan.com/tx/0xf4a526adf3c56e5e3e8caa54f65b79c319aa64f0b460afb9f3d379c761d082e2) |
+| vault.addToken(cUSDCMock)                | 74,649    | [`0x44cd2c5c…`](https://testnet.bscscan.com/tx/0x44cd2c5c234a155e0296d3d78dc7267f2a887351286eb122822741a6ce759de1) |
+| vault.setMarket(market)                  | 47,839    | [`0x05b88fa6…`](https://testnet.bscscan.com/tx/0x05b88fa695da84a2b6de5ceb543661a27ec29f37f2b88321697c99b5e725c9e8) |
+| Alice: mint cUSDCMock underlying         | 52,575    | [`0xdc8dfa5e…`](https://testnet.bscscan.com/tx/0xdc8dfa5e3c07fd55df94915d180e8599b8aaebd1a46f3a81108d6b33b7b43939) |
+| Alice: approve wrapper                   | 46,892    | [`0x752fe5cc…`](https://testnet.bscscan.com/tx/0x752fe5cc72a267d6b74a9cade43bb277633fc0c82f4215732fdfe01f11e7cbd7) |
+| Alice: wrap into cUSDCMock               | 349,560   | [`0xe642d27a…`](https://testnet.bscscan.com/tx/0xe642d27a669ebbe1625ad56b9688332bccf859e3baa1cf9d33206d518eeb4fc0) |
+| Alice: setOperator(vault)                | 51,210    | [`0x4085f35a…`](https://testnet.bscscan.com/tx/0x4085f35adbfb18fa3fd4ea00b5651eb706475dc2e6ef04b00d7b94d0a80955f8) |
+| Alice: deposit cUSDCMock                 | 691,721   | [`0x113bfa3f…`](https://testnet.bscscan.com/tx/0x113bfa3f85a6e0b7aeaedbeab14ca34fa6653f1c7ccf64b560b102d6bbe353f4) |
+| Bob: mint cWBNBMock underlying           | 51,303    | [`0xe55bfcfe…`](https://testnet.bscscan.com/tx/0xe55bfcfe2ee7d2647286770cb51e0cdb393cb8e5a706828f48569831be87555b) |
+| Bob: approve wrapper                     | 46,354    | [`0x5f966504…`](https://testnet.bscscan.com/tx/0x5f9665041fdadfc97077c916cad03cb7784695650533ac6c6c8165682f1d5d3d) |
+| Bob: wrap into cWBNBMock                 | 346,942   | [`0x54cc9628…`](https://testnet.bscscan.com/tx/0x54cc9628c9fab984179b9a6a565480f183e231584509d051632a80e3d1ce3eaf) |
+| Bob: setOperator(vault)                  | 46,217    | [`0xc253ba4d…`](https://testnet.bscscan.com/tx/0xc253ba4dff477af593b614a2bf740ad250bcd9bdc685eea8a5ce64629c2b1d04) |
+| Bob: deposit cWBNBMock                   | 698,092   | [`0xa39bc7f8…`](https://testnet.bscscan.com/tx/0xa39bc7f865696d89e1f5354164104689a9859178341533b6f087dcab19c4020c) |
+| Alice: place buy (size, limit encrypted) | 893,666   | [`0xb4157e6c…`](https://testnet.bscscan.com/tx/0xb4157e6c0a4417dd0251e89952513eaeed423159d5ab85a905477ade868d771e) |
+| Bob: place sell (size, limit encrypted)  | 865,426   | [`0xff500a32…`](https://testnet.bscscan.com/tx/0xff500a32d3d8c8f4fc7429cb311315449e01783352eef526ccac8a1ca0b93147) |
+| Alice: place a second buy                | 879,414   | [`0xd35e2efa…`](https://testnet.bscscan.com/tx/0xd35e2efa6ebf56ec4315816dc9e299f77aea3a20115be31510a738725d528c29) |
+| Alice: cancel the second buy             | 181,319   | [`0x0ea5b665…`](https://testnet.bscscan.com/tx/0x0ea5b66541ae27a22cf4e8c755160bcd44472a718dbe311bfe4d0d6b0af012f7) |
+| settle batch 0                           | 987,365   | [`0x868dbd19…`](https://testnet.bscscan.com/tx/0x868dbd19124b7cb866eb1ad555bf8c69d9b56c10009ab127c9b5790b2ed21e47) |
+| Bob: withdraw cUSDCMock                  | 776,792   | [`0xda19c8d7…`](https://testnet.bscscan.com/tx/0xda19c8d7b0a414eca72d3a9a1dfbb5972a1b0f3323c5fb357fe3e63ca968b4e8) |
+| Alice: withdraw cWBNBMock                | 758,262   | [`0xd3419fbf…`](https://testnet.bscscan.com/tx/0xd3419fbfd4f04330618c37d2095c24e4627d5d64a216e24493439976ae1bdb63) |
+
+Batch 0 settled at **$450**. Each trader decrypted their own values, and all six equal the plain-text reference matcher:
+
+| Value                | Token     | Decrypted | Reference |
+| -------------------- | --------- | --------- | --------- |
+| Alice, fill          | cWBNBMock | 4,000     | 4,000     |
+| Bob, fill            | cWBNBMock | 4,000     | 4,000     |
+| Alice, vault balance | cWBNBMock | 4,000     | 4,000     |
+| Alice, vault balance | cUSDCMock | 5,070,000 | 5,070,000 |
+| Bob, vault balance   | cWBNBMock | 0         | 0         |
+| Bob, vault balance   | cUSDCMock | 1,800,000 | 1,800,000 |
+
+Amounts are in units of 0.000001 token. Bob then withdrew 1,800,000 units of cUSDCMock and Alice 4,000 units of cWBNBMock, leaving those two vault balances at 0.
+
+### Larger batches
+
+`pnpm demo:measure`, 2026-12-21 19:38 UTC. Record: [settle-gas-2026-12-21.json](../evidence/data/testnet/settle-gas-2026-12-21.json). Every decrypted fill equals the reference matcher.
+
+| Buys + sells | Settled at | Settlement gas | Transaction                                                                                                        |
+| ------------ | ---------- | -------------- | ------------------------------------------------------------------------------------------------------------------ |
+| 3 + 3        | $438       | 2,467,293      | [`0x4c68408c…`](https://testnet.bscscan.com/tx/0x4c68408ccd5d1430f6ba7dfbafe850f10f1ca125cc1080198b744bd773ac119f) |
+| 6 + 6        | $438       | 4,766,999      | [`0xe4e07f56…`](https://testnet.bscscan.com/tx/0xe4e07f56b455b272f59ef06335414ae557906aa0c21daec54ed58e4830bc1e4c) |
+
+### Runs that stopped early
+
+Their transactions are recorded too. The public RPC refused two demo runs partway with "txpool is full" ([demo-attempt-1-2026-12-20.json](../evidence/data/testnet/demo-attempt-1-2026-12-20.json), [demo-attempt-2-2026-12-20.json](../evidence/data/testnet/demo-attempt-2-2026-12-20.json)), and three measurement attempts stopped before settling ([settle-gas-interrupted-2026-12-20.json](../evidence/data/testnet/settle-gas-interrupted-2026-12-20.json), [settle-gas-interrupted-2026-12-21.json](../evidence/data/testnet/settle-gas-interrupted-2026-12-21.json)).
+
+## Day 1 checks: contracts
+
+The feasibility checks from 18 Dec 2026.
 
 | Contract                     | Address                                                                                                                        |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |

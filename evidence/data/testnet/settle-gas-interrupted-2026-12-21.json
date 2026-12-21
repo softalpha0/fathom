@@ -1,0 +1,82 @@
+{
+  "chainId": 97,
+  "note": "Two 6+6 measurement attempts that placed no orders: the first was stopped on purpose to encrypt orders before the window opens, the second lost its network connection. Rebuilt from the console output, with every receipt re-read from chain.",
+  "contracts": {
+    "FathomVault": "0x71ed61bf5c4d4b604b28f8e87d61480177cd2090",
+    "FathomMarket": "0x1a0ad658b917db27b2f1effd027986e83c51beae"
+  },
+  "txs": [
+    {
+      "label": "Alice (6+6): mint cUSDCMock underlying",
+      "hash": "0x29e94b49da0e22732616a2266b8854508ef201fd66fb497c2ae567fc0acc5ff2",
+      "gasUsed": "52575",
+      "block": "149827197"
+    },
+    {
+      "label": "Alice (6+6): approve wrapper",
+      "hash": "0xf5b716b797f0b4b5c2f8a38430855c509b546c48d899eac9c58ed457dfec48ac",
+      "gasUsed": "46892",
+      "block": "149827202"
+    },
+    {
+      "label": "Alice (6+6): mint cUSDCMock underlying",
+      "hash": "0x4800d76d1de6a2a95d8230cd4bd7b335bd6c51393746067768e5465532b26ce6",
+      "gasUsed": "52575",
+      "block": "149827979"
+    },
+    {
+      "label": "Alice (6+6): approve wrapper",
+      "hash": "0x37eed8f7c06902c367297bd68872df6037b4f313f5816ea2ef11bfc623d6a98b",
+      "gasUsed": "46892",
+      "block": "149827987"
+    },
+    {
+      "label": "Alice (6+6): wrap into cUSDCMock",
+      "hash": "0x913c073c06d01f68d17b8cabbe9aa77bf6d8ebc4f4c0ad55fbcd0e0fd264e3d5",
+      "gasUsed": "349560",
+      "block": "149827994"
+    },
+    {
+      "label": "Alice (6+6): setOperator(vault)",
+      "hash": "0xe6f2485ac63e7aae0b5412dd81588cba76e58ab076ff0f682d52738ab9abdbea",
+      "gasUsed": "34110",
+      "block": "149828000"
+    },
+    {
+      "label": "Alice (6+6): deposit cUSDCMock",
+      "hash": "0x3fd6de382323848591fa869962910b322e6eb7c85403fa980bbf13819150a101",
+      "gasUsed": "664378",
+      "block": "149828184"
+    },
+    {
+      "label": "Bob (6+6): mint cWBNBMock underlying",
+      "hash": "0xf34ef96a2862578ab7b63f96dc23b42491fd5a885280cc438cad4fd1a495d3dc",
+      "gasUsed": "51303",
+      "block": "149828202"
+    },
+    {
+      "label": "Bob (6+6): approve wrapper",
+      "hash": "0xcd83310a09fb5c045e0c9294c485c2ddd17b17c63b65f43c0e3afd33054854e2",
+      "gasUsed": "46354",
+      "block": "149828210"
+    },
+    {
+      "label": "Bob (6+6): wrap into cWBNBMock",
+      "hash": "0xb7a68beb53c8fe18ef4569876f83914ad3f0e854d7ae447812ead776c1395d3d",
+      "gasUsed": "346942",
+      "block": "149828216"
+    },
+    {
+      "label": "Bob (6+6): setOperator(vault)",
+      "hash": "0x6e406510dbae748304fcd6f4457706370a86aa8b5976a12969bb25256f673cb4",
+      "gasUsed": "29117",
+      "block": "149828224"
+    },
+    {
+      "label": "Bob (6+6): deposit cWBNBMock",
+      "hash": "0x83ff7f552d30115664719957ccf3fab0a3df581ffa3ab1c4fb47b9194251a2ff",
+      "gasUsed": "672309",
+      "block": "149828294"
+    }
+  ]
+}
