@@ -4,6 +4,8 @@ import { describe, it } from 'node:test';
 import { network } from 'hardhat';
 import { zeroHash } from 'viem';
 
+import { freshBlock } from '../helpers/clock.ts';
+
 void describe('FHECounter', async function () {
   const connection = await network.create();
   const { fhevm, viem } = connection;
@@ -25,6 +27,7 @@ void describe('FHECounter', async function () {
 
     await counter.write.increment([encryptedOne.externalEuint32, encryptedOne.inputProof]);
 
+    await freshBlock(connection);
     const clearCount = await fhevm.helpers.decryptUint32({
       euint32: await counter.read.getCount(),
       contractAddress: counter.address,
@@ -44,6 +47,7 @@ void describe('FHECounter', async function () {
     await counter.write.increment([encryptedOne.externalEuint32, encryptedOne.inputProof]);
     await counter.write.decrement([encryptedOne.externalEuint32, encryptedOne.inputProof]);
 
+    await freshBlock(connection);
     const clearCount = await fhevm.helpers.decryptUint32({
       euint32: await counter.read.getCount(),
       contractAddress: counter.address,

@@ -1,6 +1,7 @@
 import { network } from 'hardhat';
 
 import type { Ladder } from '../reference/matcher.ts';
+import { freshBlock } from './clock.ts';
 
 // K = 10 ticks, $2 apart, from $428: the ladder is $428..$446, and a $438 feed sits exactly on tick 5.
 export const LADDER: Ladder = { basePrice: 428n, tickSize: 2n, numTicks: 10 };
@@ -76,6 +77,18 @@ export async function deployFathom() {
     return vault.write.deposit([wrapper.address, handle, inputProof], as);
   }
 
+  /**
+   * The chain clock follows the wall clock, so on a slow machine a window can end between a test's first order and
+   * its settle. Start an empty batch near its end afresh: the orders of one test then share one batch.
+   */
+  async function fullWindow() {
+    const batch = await market.read.currentBatch();
+    const [, , buys, sells] = await market.read.batchInfo([batch]);
+    const closesAt = await market.read.batchClosesAt([batch]);
+    const left = closesAt - (await publicClient.getBlock()).timestamp;
+    if (buys.length + sells.length === 0 && left < BATCH_SECONDS - 60n) await closeBatch();
+  }
+
   async function place(user: Wallet, isBuy: boolean, size: bigint, tick: number) {
     const { encryptedValues, inputProof } = await fhevm.client.encryptValues({
       values: [
@@ -85,6 +98,7 @@ export async function deployFathom() {
       contractAddress: market.address,
       userAddress: user.account.address,
     });
+    await fullWindow();
     const id = await market.read.orderCount();
     const hash = await market.write.placeOrder([isBuy, encryptedValues[0], encryptedValues[1], inputProof], {
       account: user.account,
@@ -112,24 +126,13 @@ export async function deployFathom() {
     return batch;
   }
 
-  // The mock rejects a decryption whose signed start time is more than 3 s ahead of the latest block, and
-  // the local chain only makes blocks on demand. Under load (all test files at once) signing alone can take
-  // longer than that, so keep the chain clock up to 15 s ahead of the wall clock before each decryption.
-  const CLOCK_LEAD = 15n;
-  async function freshBlock() {
-    const target = BigInt(Math.floor(Date.now() / 1000)) + CLOCK_LEAD;
-    const latest = (await publicClient.getBlock()).timestamp;
-    if (latest < target) await testClient.setNextBlockTimestamp({ timestamp: target });
-    await testClient.mine({ blocks: 1 });
-  }
-
   const decrypt64 = async (euint64: Hex, contractAddress: Hex, user: Wallet) => {
-    await freshBlock();
+    await freshBlock(conn);
     return fhevm.helpers.decryptUint64({ euint64, contractAddress, userAddress: user.account.address });
   };
 
   const decrypt8 = async (euint8: Hex, contractAddress: Hex, user: Wallet) => {
-    await freshBlock();
+    await freshBlock(conn);
     return fhevm.helpers.decryptUint8({ euint8, contractAddress, userAddress: user.account.address });
   };
 
