@@ -41,13 +41,15 @@
     "day1:wrap": "node scripts/day1/wrap.ts",
     "day1:measure": "node scripts/day1/measure.ts",
     "day1:simulate": "node scripts/day1/simulate.ts",
-    "test:attacks": "hardhat test test/attacks/market-attacks.ts",
+    "test:attacks": "hardhat test test/attacks/03-prober.ts test/attacks/04-overdraft.ts test/attacks/05-double-settle.ts test/attacks/06-cancel-fill-race.ts test/attacks/07-acl.ts",
     "test:reference": "node scripts/run-reference.ts",
     "test:hcu": "hardhat test test/gas/FathomHCU.ts",
     "wallet:trader": "node scripts/new-trader.ts",
-    "deploy:bsctestnet": "node scripts/testnet/deploy.ts",
-    "testnet:1v1": "node scripts/testnet/run-1v1.ts",
-    "verify": "node evidence/verify.ts"
+    "deploy:bsctestnet": "node scripts/demo/deploy.ts",
+    "verify": "node evidence/verify.ts",
+    "demo:run": "node scripts/demo/run.ts",
+    "demo:measure": "node scripts/demo/measure.ts",
+    "demo:cancel-open": "node scripts/demo/cancel-open.ts"
   },
   "dependencies": {
     "@fhevm/solidity": "^0.14.9",

@@ -1,0 +1,88 @@
+{
+  "chainId": 97,
+  "note": "First run of scripts/demo/measure.ts, cut off after three of six 3+3 orders when the machine session ended. Batch 1 was never settled: the feed had left the ladder by the time work resumed. Rebuilt from the console output, with every receipt re-read from chain.",
+  "contracts": {
+    "FathomVault": "0x71ed61bf5c4d4b604b28f8e87d61480177cd2090",
+    "FathomMarket": "0x1a0ad658b917db27b2f1effd027986e83c51beae"
+  },
+  "txs": [
+    {
+      "label": "Alice (3+3): mint cUSDCMock underlying",
+      "hash": "0xbcf928286dee1ee8d0b4c79f86c29111146b5cde929d444a490e0b026ddd1d14",
+      "gasUsed": "52575",
+      "block": "149664483"
+    },
+    {
+      "label": "Alice (3+3): approve wrapper",
+      "hash": "0xb56648ff5b898f549735be2e892743ba17ae36b391c5c693f6e1bca4911a6d07",
+      "gasUsed": "46892",
+      "block": "149664488"
+    },
+    {
+      "label": "Alice (3+3): wrap into cUSDCMock",
+      "hash": "0xf8d9e83069d586d77d5b5ddd544484d52038fe110cfe9f53bb30428652d28f4b",
+      "gasUsed": "349560",
+      "block": "149664493"
+    },
+    {
+      "label": "Alice (3+3): setOperator(vault)",
+      "hash": "0x87323ad48ba91dbf91e7d58a99acc71e243e1ff5e8dfcd193d4bb668ccd57c17",
+      "gasUsed": "34110",
+      "block": "149664499"
+    },
+    {
+      "label": "Alice (3+3): deposit cUSDCMock",
+      "hash": "0x4c8e0aa8e407eaa87e098f11b50596d4207dab4c0c4a56704b053a57ea460fcd",
+      "gasUsed": "664366",
+      "block": "149664554"
+    },
+    {
+      "label": "Bob (3+3): mint cWBNBMock underlying",
+      "hash": "0xd32c9df6b977b4bfc1d9a64edfdec5c203beae9b02741937d88099f571c98f3e",
+      "gasUsed": "51303",
+      "block": "149664560"
+    },
+    {
+      "label": "Bob (3+3): approve wrapper",
+      "hash": "0x107a9309da4b3625d6d9d416e7fd2e00dae3994356c0f64b8e0feee48ef6d90b",
+      "gasUsed": "46354",
+      "block": "149664565"
+    },
+    {
+      "label": "Bob (3+3): wrap into cWBNBMock",
+      "hash": "0x90645005301506bd2d59df41e5117bc927338a97575b93c85f46c93cb3fbc7d0",
+      "gasUsed": "346942",
+      "block": "149664571"
+    },
+    {
+      "label": "Bob (3+3): setOperator(vault)",
+      "hash": "0xfef14b7e575b3af57e3c63aaed23efc47a891ae020d6692da11945ae9a362942",
+      "gasUsed": "29117",
+      "block": "149664576"
+    },
+    {
+      "label": "Bob (3+3): deposit cWBNBMock",
+      "hash": "0x0b337567e81e5d9c1891b110a18d6f4e8e4d5b3781522e0aab5bc82c94b3c3fe",
+      "gasUsed": "672297",
+      "block": "149664623"
+    },
+    {
+      "label": "3+3: Alice buy 1",
+      "hash": "0xb14c6bfc0ce4e8f91e29653330f318553292e47ad500d1e80b884230a611eadd",
+      "gasUsed": "896514",
+      "block": "149664669"
+    },
+    {
+      "label": "3+3: Bob sell 1",
+      "hash": "0x76d2f8b5205c94595fcac0070a27af4cb923241c4313ef5138030f7d53636844",
+      "gasUsed": "865426",
+      "block": "149664708"
+    },
+    {
+      "label": "3+3: Alice buy 2",
+      "hash": "0x15ae4915abb442325a95a881e2618290a80ed0c5b256905deb9f85497b2e75f3",
+      "gasUsed": "879402",
+      "block": "149664746"
+    }
+  ]
+}

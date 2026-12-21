@@ -11,9 +11,10 @@ import { bscTestnet } from 'viem/chains';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 
+// BNB Chain's own endpoint: publicnode refused sends with "txpool is full" on 20 Dec 2026 and drops old receipts.
 // An empty value in .env should fall back too, so this is || and not ??.
 // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-export const RPC_URL = process.env.BSC_TESTNET_RPC_URL || 'https://bsc-testnet-rpc.publicnode.com';
+export const RPC_URL = process.env.BSC_TESTNET_RPC_URL || 'https://data-seed-prebsc-1-s1.bnbchain.org:8545';
 
 // Source: https://docs.zama.org/protocol/addresses/testnet/apps (checked 2026-12-18)
 export const CUSDC_MOCK = '0xbD875FBC6048461f703691793049Da082CeF9e78';
@@ -74,7 +75,7 @@ export async function connect(envVar = 'DEPLOYER_PRIVATE_KEY', opts: { allowEmpt
   }
   async function deploy(name: string, source: string, args: readonly unknown[] = []) {
     const { abi, bytecode } = artifact(name, source);
-    const hash = await walletClient.deployContract({ abi, bytecode, args });
+    const hash = await retryRejected(() => walletClient.deployContract({ abi, bytecode, args }));
     const receipt = await confirm(`deploy ${name}`, hash);
     const address = receipt.contractAddress;
     if (!address) throw new Error(`No address for ${name}`);
@@ -83,9 +84,25 @@ export async function connect(envVar = 'DEPLOYER_PRIVATE_KEY', opts: { allowEmpt
   }
   async function send(address: Hex, abi: Abi, functionName: string, args: readonly unknown[], label = functionName) {
     const { request } = await publicClient.simulateContract({ account, address, abi, functionName, args });
-    return confirm(label, await walletClient.writeContract(request));
+    return confirm(label, await retryRejected(() => walletClient.writeContract(request)));
   }
-  return { account, sdk, walletClient, deploy, send, log };
+  return { account, sdk, walletClient, deploy, send, confirm, log };
+}
+
+/**
+ * Public RPCs sometimes refuse a new transaction with "txpool is full". A refused transaction was never accepted,
+ * so sending it again cannot double-send. Any other error is thrown at once.
+ */
+async function retryRejected<T>(sendTx: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await sendTx();
+    } catch (e) {
+      if (attempt >= 8 || !String(e).includes('txpool is full')) throw e;
+      console.log(`  RPC refused the transaction (txpool is full); retry ${attempt} in 15 s`);
+      await new Promise((r) => setTimeout(r, 15_000));
+    }
+  }
 }
 
 export interface TxRecord {
