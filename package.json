@@ -41,7 +41,7 @@
     "day1:wrap": "node scripts/day1/wrap.ts",
     "day1:measure": "node scripts/day1/measure.ts",
     "day1:simulate": "node scripts/day1/simulate.ts",
-    "test:attacks": "hardhat test test/attacks/03-prober.ts test/attacks/04-overdraft.ts test/attacks/05-double-settle.ts test/attacks/06-cancel-fill-race.ts test/attacks/07-acl.ts",
+    "test:attacks": "hardhat test test/attacks/03-prober.ts test/attacks/04-overdraft.ts test/attacks/05-double-settle.ts test/attacks/06-cancel-fill-race.ts test/attacks/07-acl.ts test/attacks/08-rogue-market.ts test/attacks/09-slot-spam.ts",
     "test:reference": "node scripts/run-reference.ts",
     "test:hcu": "hardhat test test/gas/FathomHCU.ts",
     "wallet:trader": "node scripts/new-trader.ts",
