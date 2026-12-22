@@ -3,11 +3,14 @@ import { describe, it } from 'node:test';
 
 import { network } from 'hardhat';
 
+import { freshBlock } from '../helpers/clock.ts';
+
 const MAX_TX = 20_000_000;
 const MAX_DEPTH = 5_000_000;
 
 void describe('Day 1 matching benchmark', async function () {
-  const { fhevm, viem } = await network.create();
+  const conn = await network.create();
+  const { fhevm, viem } = conn;
   const [alice, bob, carol] = await viem.getWalletClients();
 
   async function seeded(buys: number, sells: number) {
@@ -35,8 +38,14 @@ void describe('Day 1 matching benchmark', async function () {
     await place(false, bob, 4_000_000n, 4n);
     await bench.write.settle([true]);
 
-    const read = (euint64: `0x${string}`, wallet: typeof alice) =>
-      fhevm.helpers.decryptUint64({ euint64, contractAddress: bench.address, userAddress: wallet.account.address });
+    const read = async (euint64: `0x${string}`, wallet: typeof alice) => {
+      await freshBlock(conn);
+      return fhevm.helpers.decryptUint64({
+        euint64,
+        contractAddress: bench.address,
+        userAddress: wallet.account.address,
+      });
+    };
     const [aBase, aQuote] = await bench.read.balancesOf([alice.account.address]);
     const [bBase, bQuote] = await bench.read.balancesOf([bob.account.address]);
     assert.equal(await read(aBase, alice), 4_000_000n);

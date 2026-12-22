@@ -1,0 +1,30 @@
+{
+  "chainId": 97,
+  "runAt": "2026-12-21T19:06:23.852Z",
+  "script": "scripts/demo/cancel-open.ts",
+  "contracts": {
+    "FathomVault": "0x71ed61bf5c4d4b604b28f8e87d61480177cd2090",
+    "FathomMarket": "0x1a0ad658b917db27b2f1effd027986e83c51beae"
+  },
+  "cancelled": ["3", "4", "5"],
+  "txs": [
+    {
+      "label": "cancel order 3 (batch 1, unsettled)",
+      "hash": "0x35cea4fc07720c32058c7d2368072d562c69309a77b859e9c4bd5a6053f5fc8a",
+      "gasUsed": "181319",
+      "block": "149821446"
+    },
+    {
+      "label": "cancel order 5 (batch 1, unsettled)",
+      "hash": "0x5504f0387bc247cc822f4bef33e68aed4242926d060022c7793f62234ced6e2e",
+      "gasUsed": "181319",
+      "block": "149821470"
+    },
+    {
+      "label": "cancel order 4 (batch 1, unsettled)",
+      "hash": "0x2716d955a140d7a29f76bd3e5b660a3840784b6f3683b0b5fc31e0116cc5678f",
+      "gasUsed": "181329",
+      "block": "149821462"
+    }
+  ]
+}

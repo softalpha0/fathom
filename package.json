@@ -40,7 +40,16 @@
     "day1:counter": "node scripts/day1/counter.ts",
     "day1:wrap": "node scripts/day1/wrap.ts",
     "day1:measure": "node scripts/day1/measure.ts",
-    "day1:simulate": "node scripts/day1/simulate.ts"
+    "day1:simulate": "node scripts/day1/simulate.ts",
+    "test:attacks": "hardhat test test/attacks/03-prober.ts test/attacks/04-overdraft.ts test/attacks/05-double-settle.ts test/attacks/06-cancel-fill-race.ts test/attacks/07-acl.ts",
+    "test:reference": "node scripts/run-reference.ts",
+    "test:hcu": "hardhat test test/gas/FathomHCU.ts",
+    "wallet:trader": "node scripts/new-trader.ts",
+    "deploy:bsctestnet": "node scripts/demo/deploy.ts",
+    "verify": "node evidence/verify.ts",
+    "demo:run": "node scripts/demo/run.ts",
+    "demo:measure": "node scripts/demo/measure.ts",
+    "demo:cancel-open": "node scripts/demo/cancel-open.ts"
   },
   "dependencies": {
     "@fhevm/solidity": "^0.14.9",
@@ -56,7 +65,6 @@
     "@nomicfoundation/hardhat-toolbox-viem": "^5.0.7",
     "@types/node": "^22.20.5",
     "@zama-fhe/sdk": "^3.9.2",
-    "dotenv": "^18.0.10",
     "eslint": "^10.13.0",
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.13.0",

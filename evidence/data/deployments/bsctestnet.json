@@ -1,0 +1,55 @@
+{
+  "chainId": 97,
+  "deployedAt": "2026-12-22T10:16:01.348Z",
+  "deployer": "0x9E684d923a3294F977aE454167c64E97daB83aF2",
+  "contracts": {
+    "FathomVault": "0x6e98f2d4d1861a31745a02e47fcd0a5f2f4d21d9",
+    "FathomMarket": "0x9002f01119670a967a36487e66344b3cacf19d46"
+  },
+  "finalized": true,
+  "market": {
+    "base": "0x373ac6e742e835c66a3eb3114069e7f66e2c751d",
+    "quote": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+    "feed": "0x2514895c72f50D8bd4B4F9b1110F0D6bD2c97526",
+    "tickSize": "2",
+    "numTicks": 10
+  },
+  "txs": [
+    {
+      "label": "deploy FathomVault",
+      "hash": "0xb15acd73f6c16a333f0df4752f2d881e7fb6456ba710a836b395280b196c4603",
+      "gasUsed": "1632825",
+      "block": "149942500"
+    },
+    {
+      "label": "deploy FathomMarket",
+      "hash": "0x7489bba1f441423cfa8862d7ef7f537c111c229185aacf8b4a827a5ec1693c9a",
+      "gasUsed": "2689650",
+      "block": "149942506"
+    },
+    {
+      "label": "vault.addToken(cWBNBMock)",
+      "hash": "0xe9e50481c6be5fd4980a11902a25c3efa825538e953fd7440873b2bc2c1db554",
+      "gasUsed": "93897",
+      "block": "149942519"
+    },
+    {
+      "label": "vault.addToken(cUSDCMock)",
+      "hash": "0x50d31ab5be1ac850d8758bcf573872d1753ed312c3014f7dc496b28cd236d40c",
+      "gasUsed": "76797",
+      "block": "149942525"
+    },
+    {
+      "label": "vault.setMarket(market)",
+      "hash": "0x41d903fca15887ec5fa45c2c154cc370c0993f9f2364dc5c06478afb4b9b1b1f",
+      "gasUsed": "49965",
+      "block": "149942530"
+    },
+    {
+      "label": "vault.finalize() (lists frozen, owner renounced)",
+      "hash": "0x258df986917035f7ab39b58bb7c6dd23412c561211ccdb74bedec6b378de4c35",
+      "gasUsed": "56295",
+      "block": "149942535"
+    }
+  ]
+}

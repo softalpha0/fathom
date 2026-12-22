@@ -7,7 +7,7 @@ import { artifact, CUSDC_MOCK, publicClient, readOnlySdk, USDC_MOCK } from '../l
 const from = '0x000000000000000000000000000000000000dEaD';
 const start = await publicClient.getTransactionCount({ address: from });
 const at = (offset: number) => getContractAddress({ from, nonce: BigInt(start + offset) });
-const counter = artifact('FHECounter', 'FHECounter.sol');
+const counter = artifact('FHECounter', 'day1/FHECounter.sol');
 const erc20 = artifact('MockWBNB', 'mocks/MockWBNB.sol');
 const wrapper = artifact('MockConfidentialWrapper', 'mocks/MockConfidentialWrapper.sol');
 

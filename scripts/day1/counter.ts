@@ -2,7 +2,7 @@
 import { connect, publicClient } from '../lib/chain.ts';
 
 const { account, sdk, deploy, send } = await connect();
-const counter = await deploy('FHECounter', 'FHECounter.sol');
+const counter = await deploy('FHECounter', 'day1/FHECounter.sol');
 for (const value of [40n, 2n]) {
   const { encryptedValues, inputProof } = await sdk.encrypt({
     values: [{ value, type: 'euint32' }],
