@@ -11,7 +11,7 @@ pnpm verify
 
 - that every listed contract has code at its address,
 - that every listed transaction exists, succeeded, used exactly the recorded gas, and sits in the recorded block, and
-- for a deployment recorded as finalised, that the vault's `finalized()` is true, its `owner()` is the zero address and `isMarket(market)` is true. Nobody can add a market or token after that.
+- for a deployment recorded as finalised, that the vault's `finalized()` is true, its `owner()` is the zero address and `isMarket(market)` is true. Nobody can add a market or token after that: with the owner at the zero address, `setMarket` and `addToken` revert permanently with `OwnableUnauthorizedAccount`.
 
 It prints one line per failure and ends with `N checks passed, 0 failed` (exit code 0, or 1 on any failure).
 

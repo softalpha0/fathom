@@ -14,7 +14,9 @@ import {Ownable, Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step
 ///   (through the handle `lock` returns) and move it (test/attacks/08-rogue-market.ts shows this). No balance
 ///   handle is ever allowed to the owner directly.
 /// - `finalize()` is one-way. It freezes the token and market lists and renounces ownership, so after it nobody
-///   can list a token or add or remove a market. From then on only the markets registered before it can call
+///   can list a token or add or remove a market: the owner is the zero address, so `addToken`, `setMarket` and
+///   `finalize` revert permanently with `OwnableUnauthorizedAccount` (the `SetupFinalized` check behind it is
+///   never reached). From then on only the markets registered before it can call
 ///   `lock` and `credit`, and no market can be removed, so funds locked in an open order cannot be trapped.
 /// - Each registered market (FathomMarket) only ever locks for `msg.sender` of `placeOrder` and credits the
 ///   order's own trader; it has no owner or admin key. Check `finalized()` and `owner()` on chain:
