@@ -11,7 +11,12 @@ pnpm verify
 
 - that every listed contract has code at its address,
 - that every listed transaction exists, succeeded, used exactly the recorded gas, and sits in the recorded block, and
+- for a transaction recorded as reverted (an attack that must fail), that it reverted on chain,
+- for every recorded attack run, that each attack is marked held, and that each recorded `eth_call` (for example the former owner calling `setMarket` on the finalised vault) still reverts with the recorded error,
+- for every `placeOrder` transaction sent to a recorded market, that the calldata decodes and that `size` and `limit` are 32-byte ciphertext handles carrying chain id 97, never plain numbers (these are counted in the total and listed as `placeOrder calldata checked: N orders`),
 - for a deployment recorded as finalised, that the vault's `finalized()` is true, its `owner()` is the zero address and `isMarket(market)` is true. Nobody can add a market or token after that: with the owner at the zero address, `setMarket` and `addToken` revert permanently with `OwnableUnauthorizedAccount`.
+
+It also re-checks the real BSC mainnet sandwich cases in `evidence/fixtures/sandwiches.json` against BSC mainnet (chain 56): each front-run, victim and back-run transaction exists, succeeded and sits in the recorded block. This is read-only.
 
 It prints one line per failure and ends with `N checks passed, 0 failed` (exit code 0, or 1 on any failure).
 
@@ -21,9 +26,24 @@ No setting is needed. `pnpm verify` tries these public BSC testnet RPCs in order
 
 1. `https://bsc-testnet-rpc.publicnode.com`
 2. `https://data-seed-prebsc-1-s1.bnbchain.org:8545`
-3. `https://bsc-testnet.public.blastapi.io`
 
 The first line of the output names the RPC it picked. Some networks cannot reach one or another of these, which is why there is a list. On 22 Dec, publicnode answered but no longer had the 18 Dec receipts, so verify moved on to the BNB Chain endpoint. To use your own, set `VERIFY_RPC_URL`; it replaces the list and must keep old receipts.
+
+For the mainnet fixtures it tries `https://bsc-rpc.publicnode.com`, `https://bsc-dataseed.bnbchain.org`, `https://bsc-dataseed1.defibit.io` and `https://bsc-dataseed1.ninicoin.io`, and uses the first that answers chain 56 and still returns the oldest fixture receipt. `VERIFY_MAINNET_RPC_URL` replaces that list.
+
+`pnpm verify --record` also writes the totals to `evidence/data/verify-summary.json`, which `pnpm proof` puts in the README.
+
+## Re-run the evidence
+
+These send transactions or read mainnet history, so they are not part of `pnpm verify`:
+
+```sh
+pnpm attacks:testnet       # attacks 3 to 12 on the live market; needs funded keys in .env
+pnpm fixtures:sandwiches   # scans recent BSC mainnet blocks for PancakeSwap V2 sandwiches (read-only)
+pnpm two-traders           # evidence/data/two-traders.json from the fixtures and the latest attack run
+pnpm proof:record          # runs the mock tests and records the counts for the README
+pnpm proof                 # rewrites the README "Measured" table; pnpm proof --check fails if it is stale
+```
 
 ## Tests
 
