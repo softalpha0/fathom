@@ -59,7 +59,8 @@
     "two-traders": "node evidence/two-traders.ts",
     "bots": "node scripts/bots/run.ts",
     "health": "node scripts/health.ts",
-    "wallet:bot": "node scripts/new-bot-wallet.ts"
+    "wallet:bot": "node scripts/new-bot-wallet.ts",
+    "web:data": "node scripts/web-data.ts"
   },
   "dependencies": {
     "@fhevm/solidity": "^0.14.9",

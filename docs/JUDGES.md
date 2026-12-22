@@ -2,6 +2,23 @@
 
 BSC testnet (chain 97). `pnpm verify` re-checks every contract and transaction here against the chain, with no keys, and checks on chain that the live vault is finalised.
 
+## Walkthrough of the site
+
+The site is linked at the top of the [README](../README.md). It works in a desktop browser with MetaMask (or Rabby, OKX) and on a phone inside a wallet app's browser (MetaMask, Trust, OKX). Use a fresh wallet if you like: nothing needs to be in it before step 2.
+
+1. **Open the site.** The landing page compares a real BSC sandwich (left, labelled "real BSC case") with a Fathom order on testnet (right). Click **Start trading**.
+2. **Connect.** Click **Connect wallet**, approve, then **Switch to BSC testnet** (the wallet adds the network if it doesn't have it). The **Gas** card shows your tBNB. If it says that may not be enough, follow its link to the BNB Chain testnet faucet, get tBNB, and reload.
+3. **Deposit quote tokens.** Under **Your encrypted balance**, pick **cUSDCMock**, leave 2000, and click **Get test tokens and deposit**. Confirm each transaction in the wallet: mint (free test tokens), approve, wrap into the confidential token, let the vault move them (first time only), deposit. The first deposit encrypts in your browser for the first time, which downloads Zama's public key and can take a minute or more; later ones are quicker. To sell as well, deposit some **cWBNBMock** the same way.
+4. **See your balance.** Click **Decrypt my balance** and sign the decryption request (a signature, not a transaction). The table shows the public ciphertext handle next to your decrypted amount.
+5. **Place an order.** Under **Place an order**, choose **Buy**, size 0.1, and a price from the list (in dollars; the one marked "near the current price" fills if the price holds). Click **Place encrypted buy**. Only ciphertext and a proof leave the browser.
+6. **Wait for the batch.** The **Batch** card counts down to the end of the 5-minute batch and shows how many buys and sells it holds: counts only. If the demo bot is running, it adds one sell to the batch within a few seconds ([docs/BOTS.md](BOTS.md)). Without a counter-order, your buy settles with no fill and its funds come back.
+7. **Settle.** When the batch has closed, a **Settle batch N** button appears under "Closed batches waiting to settle". Anyone can press it; the bot also does. It runs once per batch.
+8. **Compare the two views.** Under **My orders**, pick your order. The left card, **What the public sees**, has the trader, the side, the batch and four ciphertext handles (size, limit, locked, fill), which is everything `orderHandles` returns to anyone. Click **Decrypt** on the right card, **What you see**: size, limit in dollars, the amount locked, and the fill at the batch price.
+9. **Withdraw.** Back under **Your encrypted balance**, choose **Withdraw**, a token and an amount. The tokens go back to your wallet as the confidential token.
+10. **Auditor.** On the **Auditor** page, grant an address read access, and revoke it. The page lists what an auditor can and can't do, and links to attack 10 below.
+
+Every value on the site that is a test value says so: the tokens are open-mint mocks with no value, and the price is Chainlink's BNB / USD feed on BSC testnet.
+
 ## Live deployment
 
 Deployed 2026-12-22 10:16 UTC. Record: [bsctestnet.json](../evidence/data/deployments/bsctestnet.json). Order sizes and limits are encrypted with Zama's relayer SDK. The tokens are test mocks with no value; the price is Chainlink's testnet BNB / USD feed ([`0x2514895c72f50D8bd4B4F9b1110F0D6bD2c97526`](https://testnet.bscscan.com/address/0x2514895c72f50D8bd4B4F9b1110F0D6bD2c97526)).

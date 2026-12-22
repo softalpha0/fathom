@@ -110,17 +110,20 @@ Every handle written for a trader is allowed to that trader with `FHE.allow`. Te
 
 ## Live and simulated
 
-| Item                     | Status                                                                        |
-| ------------------------ | ----------------------------------------------------------------------------- |
-| FHE on BSC testnet       | Live: Zama's coprocessor, ACL and relayer on chain 97                         |
-| Vault and market         | Live on BSC testnet, addresses above                                          |
-| BNB / USD price          | Live: Chainlink's testnet feed. Local tests use `MockPriceFeed`               |
-| cUSDCMock and USDCMock   | Zama's testnet tokens. Open mint, no value                                    |
-| cWBNBMock and MockWBNB   | Our testnet mocks. Open mint, no value                                        |
-| HCU figures              | From the local FHE mock (`fhevm.computeTransactionHCU`), not from chain       |
-| Sandwich cases           | Real BSC mainnet transactions, read from public RPCs (read-only)              |
-| Two traders, Fathom side | A testnet order of a different size from the mainnet case, not a replay of it |
-| Attack runs on testnet   | Live: real transactions against the live vault and market                     |
+| Item                        | Status                                                                                                                                                                                                                   |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| FHE on BSC testnet          | Live: Zama's coprocessor, ACL and relayer on chain 97                                                                                                                                                                    |
+| Vault and market            | Live on BSC testnet, addresses above                                                                                                                                                                                     |
+| BNB / USD price             | Live: Chainlink's testnet feed. Local tests use `MockPriceFeed`                                                                                                                                                          |
+| cUSDCMock and USDCMock      | Zama's testnet tokens. Open mint, no value                                                                                                                                                                               |
+| cWBNBMock and MockWBNB      | Our testnet mocks. Open mint, no value                                                                                                                                                                                   |
+| HCU figures                 | From the local FHE mock (`fhevm.computeTransactionHCU`), not from chain                                                                                                                                                  |
+| Sandwich cases              | Real BSC mainnet transactions, read from public RPCs (read-only)                                                                                                                                                         |
+| Two traders, Fathom side    | A testnet order of a different size from the mainnet case, not a replay of it                                                                                                                                            |
+| Attack runs on testnet      | Live: real transactions against the live vault and market                                                                                                                                                                |
+| Demo bot                    | Live on BSC testnet: an ordinary trader with its own wallet and no special rights ([docs/BOTS.md](docs/BOTS.md)). Its counter-orders are its own; it runs on a GitHub Actions schedule that can start late or skip a run |
+| Sandwich replay on the site | The site shows a recorded mainnet case from [evidence/data/two-traders.json](evidence/data/two-traders.json), labelled "real BSC case"; it does not re-read mainnet live                                                 |
+| Web app hosting             | A static site on Vercel. All reads, encryption and decryption run in the visitor's browser, against the public BSC testnet RPC and Zama's testnet relayer ([docs/HOSTING.md](docs/HOSTING.md))                           |
 
 ## Roadmap
 
@@ -134,4 +137,6 @@ Every handle written for a trader is allowed to that trader with `FHE.allow`. Te
 - [docs/JUDGES.md](docs/JUDGES.md): live contracts and every transaction, previous deployments
 - [docs/GAS.md](docs/GAS.md): gas and HCU per step and per batch, Day 1 checks
 - [docs/VERIFY.md](docs/VERIFY.md): check the evidence yourself
+- [docs/BOTS.md](docs/BOTS.md): the demo bot, its schedule and its delays
+- [docs/HOSTING.md](docs/HOSTING.md): how the web app is hosted, and its settings
 - [PRD.md](PRD.md): what Fathom is meant to do

@@ -28,3 +28,7 @@ pnpm-lock.yaml
 # owner-written specs, kept exactly as written
 PRD.md
 CLAUDE.md
+
+# web app build output
+web/.next
+web/next-env.d.ts
