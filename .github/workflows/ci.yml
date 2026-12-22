@@ -53,11 +53,11 @@ jobs:
       # SHA-256 there. solc-select is not used: its release lookup is refused (HTTP 403).
       - name: Install solc 0.8.27 (pinned by SHA-256)
         run: |
-          curl -sSfL -o /usr/local/bin/solc "https://binaries.soliditylang.org/linux-amd64/solc-linux-amd64-v0.8.27+commit.40a35a09"
-          echo "b9977d500c17cba6f0032ca939ef98c4decf6363f19f386d05fb02f708115264  /usr/local/bin/solc" | sha256sum -c -
-          chmod +x /usr/local/bin/solc
-          solc --version
+          curl -sSfL -o "$RUNNER_TEMP/solc-0.8.27" "https://binaries.soliditylang.org/linux-amd64/solc-linux-amd64-v0.8.27+commit.40a35a09"
+          echo "b9977d500c17cba6f0032ca939ef98c4decf6363f19f386d05fb02f708115264  $RUNNER_TEMP/solc-0.8.27" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/solc-0.8.27"
+          "$RUNNER_TEMP/solc-0.8.27" --version
       # Fails on any high-severity finding not triaged in slither.db.json. Each triaged one is explained in
-      # docs/SLITHER.md; the check stays on.
+      # docs/SLITHER.md; the check stays on. The runner image has another solc on PATH, so the pinned one is passed.
       - name: Slither
-        run: pnpm slither
+        run: pnpm slither --solc "$RUNNER_TEMP/solc-0.8.27"
