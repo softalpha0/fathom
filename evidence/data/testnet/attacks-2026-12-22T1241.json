@@ -1,0 +1,677 @@
+{
+  "chainId": 97,
+  "startedAt": "2026-12-22T12:41:32.597Z",
+  "finishedAt": "2026-12-22T12:58:39.966Z",
+  "script": "scripts/attacks/run-testnet.ts",
+  "vault": "0x6e98f2d4d1861a31745a02e47fcd0a5f2f4d21d9",
+  "market": "0x9002f01119670a967a36487e66344b3cacf19d46",
+  "batch": "31",
+  "price": "442",
+  "wallets": {
+    "Alice": "0x9E684d923a3294F977aE454167c64E97daB83aF2",
+    "Bob": "0xB5fC593d55dEa616962DC4A8F6510F5fFD39609F",
+    "helper 0": "0x42D611591EFADEE7198CB9766F183A2bEDA4D7fE",
+    "helper 1": "0x9bAFE86abfB35c810886bec54f887433FF17aC5B",
+    "helper 2 (auditor)": "0x14F6Dfb5Fea72D4c840A0C9F19aEf54ee284762e",
+    "helper 3": "0x80A11bb6C0B12cb59f28969F36bf37E621CcD6F2"
+  },
+  "startingBalances": {
+    "Alice": {
+      "base": "8000",
+      "quote": "1099987226"
+    },
+    "Bob": {
+      "base": "2477134",
+      "quote": "52739322"
+    },
+    "helper 0": {
+      "base": "6998",
+      "quote": "4674000"
+    },
+    "helper 1": {
+      "base": "2003000",
+      "quote": "2380000"
+    },
+    "helper 2 (auditor)": {
+      "base": "0",
+      "quote": "0"
+    },
+    "helper 3": {
+      "base": "2000000",
+      "quote": "2308000"
+    }
+  },
+  "held": 10,
+  "of": 10,
+  "attacks": [
+    {
+      "number": 3,
+      "name": "Prober places a dust order",
+      "expected": "Effective size 0 below MIN_SIZE: fills 0 with a counterparty there",
+      "observed": [
+        "ok: dust order (999, first in time priority) fills 0",
+        "ok: Alice's sell fills 1234567 in full",
+        "ok: Bob's buy fills 1234567: there was liquidity",
+        "ok: helper 0 keeps its 999: base balance 7997 = start 6998 + 999"
+      ],
+      "held": true,
+      "txs": [
+        {
+          "label": "helper 0: sell dust (999)",
+          "hash": "0xdcf9ecade7148bdc7c73fd1285535ae13f48df0f95cd786c87423ee96ced4743",
+          "gasUsed": "933386",
+          "block": "149963153",
+          "status": "success"
+        },
+        {
+          "label": "Alice: sell 1234567",
+          "hash": "0xb3c7da075093c9f58203c10ac683868c47f6d2f8d1d393e961d0dcc620601c28",
+          "gasUsed": "904405",
+          "block": "149963163",
+          "status": "success"
+        }
+      ],
+      "calls": []
+    },
+    {
+      "number": 4,
+      "name": "Order larger than the balance",
+      "expected": "Locked amount clamped to the balance; no revert; withdrawing locked funds gets 0",
+      "observed": [
+        "ok: helper 1 asked to sell 7.003000 and locked 3.003000: its whole balance",
+        "ok: withdrawing 7.003000 while all of it is locked: balance 0.000000, nothing came out",
+        "ok: helper 1 fills 0 (Alice was first in time)",
+        "ok: after settlement helper 1 has its 3.003000 back"
+      ],
+      "held": true,
+      "txs": [
+        {
+          "label": "helper 1: sell 7003000 with a balance of 3003000",
+          "hash": "0x7ff50c61aac47df9e837b83769138f32ba9f157bfac0b457f7d83c9a70f14692",
+          "gasUsed": "874002",
+          "block": "149963170",
+          "status": "success"
+        },
+        {
+          "label": "helper 1: withdraw cWBNBMock",
+          "hash": "0x325fa1f062368eff568875ec72b53c0bb6e5dec7e4ee097fc00319bc96772c17",
+          "gasUsed": "758296",
+          "block": "149963247",
+          "status": "success"
+        }
+      ],
+      "calls": []
+    },
+    {
+      "number": 5,
+      "name": "Settle twice, or before the window closes",
+      "expected": "Reverts on the public batch state",
+      "observed": [
+        "ok: helper 0: settle while the batch is open: tx reverted, eth_call error BatchStillOpen",
+        "ok: helper 0: settle the same batch again: tx reverted, eth_call error BatchAlreadySettled"
+      ],
+      "held": true,
+      "txs": [
+        {
+          "label": "helper 0: settle while the batch is open",
+          "hash": "0x28d78a7631950aa3109d0162bb3c86b3e3c72769e77930cf1447242b8f621973",
+          "gasUsed": "21903",
+          "block": "149963302",
+          "status": "reverted"
+        },
+        {
+          "label": "helper 0: settle batch 31",
+          "hash": "0xdcf243b28e6e47b56e639a9a5c68ebffed52f2d0982f8792800476f59cf6117e",
+          "gasUsed": "1809335",
+          "block": "149963818",
+          "status": "success"
+        },
+        {
+          "label": "helper 0: settle the same batch again",
+          "hash": "0x466f668a683f8fb64b481ac6d241e742bbd304889578fa0cfafc2b66e99a4719",
+          "gasUsed": "24137",
+          "block": "149963824",
+          "status": "reverted"
+        }
+      ],
+      "calls": []
+    },
+    {
+      "number": 6,
+      "name": "Cancel and fill race",
+      "expected": "Cancel first: skipped at settlement. Settle first: the cancel reverts",
+      "observed": [
+        "ok: after the cancel helper 3 has its 1.000000 back (balance 3.000000)",
+        "ok: Alice: cancelOrder after settlement: tx reverted, eth_call error BatchAlreadySettled",
+        "ok: the cancelled order has no fill handle: settlement skipped it",
+        "ok: after settlement helper 3 still has 3.000000: refunded once"
+      ],
+      "held": true,
+      "txs": [
+        {
+          "label": "helper 3: sell 1",
+          "hash": "0x8bf6dd329af6a04b31c00e461a0dfe83f8b47ca49105597f305233e8c007d1c5",
+          "gasUsed": "873990",
+          "block": "149963177",
+          "status": "success"
+        },
+        {
+          "label": "helper 3: cancelOrder (before settlement)",
+          "hash": "0x49ea539ed3e8db9793b96988beebc1fff7e04a47877a985a34c6c754c549a014",
+          "gasUsed": "181196",
+          "block": "149963267",
+          "status": "success"
+        },
+        {
+          "label": "Alice: cancelOrder after settlement",
+          "hash": "0x7c10b4e0e914887e8ef72af11e80e7250e7cd5648f832a2448bc537215a49e36",
+          "gasUsed": "28399",
+          "block": "149963830",
+          "status": "reverted"
+        }
+      ],
+      "calls": []
+    },
+    {
+      "number": 7,
+      "name": "Decrypt another trader's handles",
+      "expected": "The relayer refuses: no ACL grant",
+      "observed": [
+        "ok: Bob is refused Alice's order handle 0x93a6f90c…",
+        "ok: Bob is refused Alice's order handle 0xfcd4181d…",
+        "ok: Bob is refused Alice's order handle 0xdd83c366…",
+        "ok: Bob is refused Alice's order handle 0xd4571a7a…",
+        "ok: Bob is refused Alice's balance handle 0x3fcd51ec…",
+        "ok: Bob is refused Alice's balance handle 0xeca70562…",
+        "ok: helper 3 is refused Alice's order handle 0x93a6f90c…",
+        "ok: helper 3 is refused Alice's order handle 0xfcd4181d…",
+        "ok: helper 3 is refused Alice's order handle 0xdd83c366…",
+        "ok: helper 3 is refused Alice's order handle 0xd4571a7a…",
+        "ok: helper 3 is refused Alice's balance handle 0x3fcd51ec…",
+        "ok: helper 3 is refused Alice's balance handle 0xeca70562…",
+        "ok: positive control: Alice decrypts her own fill"
+      ],
+      "held": true,
+      "txs": [],
+      "calls": []
+    },
+    {
+      "number": 8,
+      "name": "Rogue market after finalize",
+      "expected": "Vault finalised, owner zero; setMarket and addToken revert",
+      "observed": [
+        "ok: vault.finalized() is true",
+        "ok: vault.owner() is 0x0000000000000000000000000000000000000000",
+        "ok: former owner calls vault.setMarket(0x9E684d923a3294F977aE454167c64E97daB83aF2, true): eth_call reverts with OwnableUnauthorizedAccount",
+        "ok: former owner calls vault.setMarket(0x9002f01119670a967a36487e66344b3cacf19d46, false): eth_call reverts with OwnableUnauthorizedAccount",
+        "ok: former owner calls vault.addToken(0x9E684d923a3294F977aE454167c64E97daB83aF2): eth_call reverts with OwnableUnauthorizedAccount"
+      ],
+      "held": true,
+      "txs": [],
+      "calls": [
+        {
+          "label": "former owner calls vault.setMarket(0x9E684d923a3294F977aE454167c64E97daB83aF2, true)",
+          "from": "0x9E684d923a3294F977aE454167c64E97daB83aF2",
+          "to": "0x6e98f2d4d1861a31745a02e47fcd0a5f2f4d21d9",
+          "data": "0x15bcf9b70000000000000000000000009e684d923a3294f977ae454167c64e97dab83af20000000000000000000000000000000000000000000000000000000000000001",
+          "expectError": "OwnableUnauthorizedAccount",
+          "observed": "OwnableUnauthorizedAccount"
+        },
+        {
+          "label": "former owner calls vault.setMarket(0x9002f01119670a967a36487e66344b3cacf19d46, false)",
+          "from": "0x9E684d923a3294F977aE454167c64E97daB83aF2",
+          "to": "0x6e98f2d4d1861a31745a02e47fcd0a5f2f4d21d9",
+          "data": "0x15bcf9b70000000000000000000000009002f01119670a967a36487e66344b3cacf19d460000000000000000000000000000000000000000000000000000000000000000",
+          "expectError": "OwnableUnauthorizedAccount",
+          "observed": "OwnableUnauthorizedAccount"
+        },
+        {
+          "label": "former owner calls vault.addToken(0x9E684d923a3294F977aE454167c64E97daB83aF2)",
+          "from": "0x9E684d923a3294F977aE454167c64E97daB83aF2",
+          "to": "0x6e98f2d4d1861a31745a02e47fcd0a5f2f4d21d9",
+          "data": "0xd48bfca70000000000000000000000009e684d923a3294f977ae454167c64e97dab83af2",
+          "expectError": "OwnableUnauthorizedAccount",
+          "observed": "OwnableUnauthorizedAccount"
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "name": "Slot spam: a second order on one side",
+      "expected": "Reverts with OneOrderPerSide",
+      "observed": ["ok: Bob: second buy in the same batch: tx reverted, eth_call error OneOrderPerSide"],
+      "held": true,
+      "txs": [
+        {
+          "label": "Bob: second buy in the same batch",
+          "hash": "0xb38e0c42c5b02596a2244da8fb5638a43093c90baa15b2bc8bbec1315885a6f6",
+          "gasUsed": "34460",
+          "block": "149963287",
+          "status": "reverted"
+        }
+      ],
+      "calls": []
+    },
+    {
+      "number": 10,
+      "name": "Auditor tries to withdraw",
+      "expected": "Reads what was granted; every move-funds attempt fails; revoke stops new reads",
+      "observed": [
+        "ok: helper 2 (auditor): cancelOrder(Alice's order): tx reverted, eth_call error NotTrader",
+        "ok: helper 2 decrypts Alice's quote balance (1645665840)",
+        "ok: helper 2 decrypts Alice's fill (1234567)",
+        "ok: helper 2 is refused Alice's limit",
+        "ok: helper 2 is refused Alice's locked amount",
+        "ok: helper 2's withdraw acts on its own empty balance: Alice's balance is unchanged",
+        "ok: helper 2 (auditor): vault.lock(Alice): tx reverted, eth_call error NotMarket",
+        "ok: helper 2 (auditor): vault.credit(itself): tx reverted, eth_call error NotMarket",
+        "ok: after the revoke helper 2 is refused Alice's new balance",
+        "ok: a value allowed before the revoke still decrypts for helper 2 (the ACL cannot take back a grant)"
+      ],
+      "held": true,
+      "txs": [
+        {
+          "label": "Alice: grantAuditor(helper 2)",
+          "hash": "0x0e49bb4766309619acb27f3a4e3f33cce3f9514b2a59041f596be006a76734c3",
+          "gasUsed": "162398",
+          "block": "149962470",
+          "status": "success"
+        },
+        {
+          "label": "helper 2 (auditor): cancelOrder(Alice's order)",
+          "hash": "0xb9f46cd87173a3abbd4a8497bfc31b027fb680eab343fa4023b8702ef5c524de",
+          "gasUsed": "25899",
+          "block": "149963295",
+          "status": "reverted"
+        },
+        {
+          "label": "helper 2 (auditor): withdraw cUSDCMock",
+          "hash": "0x798cbabe3f9e55ee85e22645b288981a7ac32123a48b3bd7b2678efa7f57d1d8",
+          "gasUsed": "751377",
+          "block": "149963994",
+          "status": "success"
+        },
+        {
+          "label": "helper 2 (auditor): vault.lock(Alice)",
+          "hash": "0x29c24410a9e5323efb7276534748ed9128d95b36fc6891c568a4efd23bf56013",
+          "gasUsed": "25042",
+          "block": "149964001",
+          "status": "reverted"
+        },
+        {
+          "label": "helper 2 (auditor): vault.credit(itself)",
+          "hash": "0x1580b1a369ac608899ff5be0cfb97e7c282fa1517b08e62049b7db3eda77e47b",
+          "gasUsed": "24944",
+          "block": "149964007",
+          "status": "reverted"
+        },
+        {
+          "label": "Alice: revokeAuditor(helper 2)",
+          "hash": "0x1dee8c0479cd3294af2b902e34211a041e11862dd0ebbebdb70e26f45a6b0126",
+          "gasUsed": "28038",
+          "block": "149964016",
+          "status": "success"
+        },
+        {
+          "label": "Alice: withdraw cUSDCMock",
+          "hash": "0x70f34c5070f78410f2a1a7fc3502b271657a54377d26b4469da0f36f604e48bb",
+          "gasUsed": "751401",
+          "block": "149964048",
+          "status": "success"
+        }
+      ],
+      "calls": []
+    },
+    {
+      "number": 11,
+      "name": "Mempool watcher reads a pending order",
+      "expected": "Size and limit only as ciphertext handles and an input proof",
+      "observed": [
+        "ok: calldata size and limit are ciphertext handles (0x7b6cf5421891c678…, 0xba3a09d3e87f393c…)",
+        "ok: an input proof of 262 bytes is attached",
+        "ok: size 1234567 and limit 9 appear nowhere in the raw calldata or the 25 logs",
+        "ok: orderHandles returns four ciphertext handles",
+        "ok: control: the same search finds a plain value that is there (Bob's address)"
+      ],
+      "held": true,
+      "txs": [
+        {
+          "label": "Bob: buy 1234567 at tick 9",
+          "hash": "0x763f5706c14074e755db66426c6f1e9586a1625182074b9b87b9b5c0a5dbf32c",
+          "gasUsed": "922142",
+          "block": "149963191",
+          "status": "success"
+        }
+      ],
+      "calls": []
+    },
+    {
+      "number": 12,
+      "name": "Copy-trader tracks a whale's fills",
+      "expected": "Fill and balance change not in any vault or market event, getter or storage slot",
+      "observed": [
+        "ok: ground truth, decrypted by Bob: quote balance 77434983 = start 52739322 + deposit 570374275 - cost 545678614",
+        "ok: found the vault's balance mapping at slot 5: its value equals balanceOf(Bob, quote)",
+        "ok: found the market's order array: the slot after the whale's header equals its size handle",
+        "ok: fill, cost, lock, refund and balance after appear nowhere in 18 vault/market logs, the settle transaction, 15 getters or 46 storage words",
+        "ok: seen: Bob took part in the batch (OrderPlaced names him)",
+        "ok: seen: his side (buy)",
+        "ok: seen: the batch price ($442)",
+        "ok: seen: he deposited into the vault, and which token"
+      ],
+      "held": true,
+      "txs": [],
+      "calls": []
+    }
+  ],
+  "txs": [
+    {
+      "label": "helper 0: sell dust (999)",
+      "hash": "0xdcf9ecade7148bdc7c73fd1285535ae13f48df0f95cd786c87423ee96ced4743",
+      "gasUsed": "933386",
+      "block": "149963153",
+      "status": "success"
+    },
+    {
+      "label": "Alice: sell 1234567",
+      "hash": "0xb3c7da075093c9f58203c10ac683868c47f6d2f8d1d393e961d0dcc620601c28",
+      "gasUsed": "904405",
+      "block": "149963163",
+      "status": "success"
+    },
+    {
+      "label": "helper 1: sell 7003000 with a balance of 3003000",
+      "hash": "0x7ff50c61aac47df9e837b83769138f32ba9f157bfac0b457f7d83c9a70f14692",
+      "gasUsed": "874002",
+      "block": "149963170",
+      "status": "success"
+    },
+    {
+      "label": "helper 1: withdraw cWBNBMock",
+      "hash": "0x325fa1f062368eff568875ec72b53c0bb6e5dec7e4ee097fc00319bc96772c17",
+      "gasUsed": "758296",
+      "block": "149963247",
+      "status": "success"
+    },
+    {
+      "label": "helper 0: settle while the batch is open",
+      "hash": "0x28d78a7631950aa3109d0162bb3c86b3e3c72769e77930cf1447242b8f621973",
+      "gasUsed": "21903",
+      "block": "149963302",
+      "status": "reverted"
+    },
+    {
+      "label": "helper 0: settle batch 31",
+      "hash": "0xdcf243b28e6e47b56e639a9a5c68ebffed52f2d0982f8792800476f59cf6117e",
+      "gasUsed": "1809335",
+      "block": "149963818",
+      "status": "success"
+    },
+    {
+      "label": "helper 0: settle the same batch again",
+      "hash": "0x466f668a683f8fb64b481ac6d241e742bbd304889578fa0cfafc2b66e99a4719",
+      "gasUsed": "24137",
+      "block": "149963824",
+      "status": "reverted"
+    },
+    {
+      "label": "helper 3: sell 1",
+      "hash": "0x8bf6dd329af6a04b31c00e461a0dfe83f8b47ca49105597f305233e8c007d1c5",
+      "gasUsed": "873990",
+      "block": "149963177",
+      "status": "success"
+    },
+    {
+      "label": "helper 3: cancelOrder (before settlement)",
+      "hash": "0x49ea539ed3e8db9793b96988beebc1fff7e04a47877a985a34c6c754c549a014",
+      "gasUsed": "181196",
+      "block": "149963267",
+      "status": "success"
+    },
+    {
+      "label": "Alice: cancelOrder after settlement",
+      "hash": "0x7c10b4e0e914887e8ef72af11e80e7250e7cd5648f832a2448bc537215a49e36",
+      "gasUsed": "28399",
+      "block": "149963830",
+      "status": "reverted"
+    },
+    {
+      "label": "Bob: second buy in the same batch",
+      "hash": "0xb38e0c42c5b02596a2244da8fb5638a43093c90baa15b2bc8bbec1315885a6f6",
+      "gasUsed": "34460",
+      "block": "149963287",
+      "status": "reverted"
+    },
+    {
+      "label": "Alice: grantAuditor(helper 2)",
+      "hash": "0x0e49bb4766309619acb27f3a4e3f33cce3f9514b2a59041f596be006a76734c3",
+      "gasUsed": "162398",
+      "block": "149962470",
+      "status": "success"
+    },
+    {
+      "label": "helper 2 (auditor): cancelOrder(Alice's order)",
+      "hash": "0xb9f46cd87173a3abbd4a8497bfc31b027fb680eab343fa4023b8702ef5c524de",
+      "gasUsed": "25899",
+      "block": "149963295",
+      "status": "reverted"
+    },
+    {
+      "label": "helper 2 (auditor): withdraw cUSDCMock",
+      "hash": "0x798cbabe3f9e55ee85e22645b288981a7ac32123a48b3bd7b2678efa7f57d1d8",
+      "gasUsed": "751377",
+      "block": "149963994",
+      "status": "success"
+    },
+    {
+      "label": "helper 2 (auditor): vault.lock(Alice)",
+      "hash": "0x29c24410a9e5323efb7276534748ed9128d95b36fc6891c568a4efd23bf56013",
+      "gasUsed": "25042",
+      "block": "149964001",
+      "status": "reverted"
+    },
+    {
+      "label": "helper 2 (auditor): vault.credit(itself)",
+      "hash": "0x1580b1a369ac608899ff5be0cfb97e7c282fa1517b08e62049b7db3eda77e47b",
+      "gasUsed": "24944",
+      "block": "149964007",
+      "status": "reverted"
+    },
+    {
+      "label": "Alice: revokeAuditor(helper 2)",
+      "hash": "0x1dee8c0479cd3294af2b902e34211a041e11862dd0ebbebdb70e26f45a6b0126",
+      "gasUsed": "28038",
+      "block": "149964016",
+      "status": "success"
+    },
+    {
+      "label": "Alice: withdraw cUSDCMock",
+      "hash": "0x70f34c5070f78410f2a1a7fc3502b271657a54377d26b4469da0f36f604e48bb",
+      "gasUsed": "751401",
+      "block": "149964048",
+      "status": "success"
+    },
+    {
+      "label": "Bob: buy 1234567 at tick 9",
+      "hash": "0x763f5706c14074e755db66426c6f1e9586a1625182074b9b87b9b5c0a5dbf32c",
+      "gasUsed": "922142",
+      "block": "149963191",
+      "status": "success"
+    },
+    {
+      "label": "Alice: mint cWBNBMock underlying",
+      "hash": "0xda8f47c0f8c46e67832a8fd6ac71767f3e7e8fd81eb0284314e3c9cf07e50488",
+      "gasUsed": "51327",
+      "block": "149962061",
+      "status": "success"
+    },
+    {
+      "label": "Alice: approve wrapper",
+      "hash": "0xea3e4a8db410f121b094b5c18f64918bc6507d929d24ca946c6ea3fb6050b0cb",
+      "gasUsed": "46378",
+      "block": "149962077",
+      "status": "success"
+    },
+    {
+      "label": "Alice: wrap into cWBNBMock",
+      "hash": "0xe0e11533ff5ea54ce52e92126a92e14a30b28bd7199fc5ecb891c82a29c95d3d",
+      "gasUsed": "346966",
+      "block": "149962083",
+      "status": "success"
+    },
+    {
+      "label": "Alice: setOperator(vault)",
+      "hash": "0x68565b7f5b85de95316e52d1b7f7aadbaa3db2b5651cb61ce00d0ffd182b608d",
+      "gasUsed": "29117",
+      "block": "149962090",
+      "status": "success"
+    },
+    {
+      "label": "Alice: deposit cWBNBMock",
+      "hash": "0x9ce34aaeb2ceab6c15552ee8b4a0bef944985cf10d5da290ccd678bc4beb5ef4",
+      "gasUsed": "672297",
+      "block": "149962193",
+      "status": "success"
+    },
+    {
+      "label": "Bob: mint cUSDCMock underlying",
+      "hash": "0x8a040aea7e9de8578f3a182331eb1aebbc9539099a8ade3200e4afe3d026124f",
+      "gasUsed": "52587",
+      "block": "149962203",
+      "status": "success"
+    },
+    {
+      "label": "Bob: approve wrapper",
+      "hash": "0xaac3fce2e6b197b71f7419cd3e7a896540947364b7144f768b5c0805c1c64402",
+      "gasUsed": "46904",
+      "block": "149962217",
+      "status": "success"
+    },
+    {
+      "label": "Bob: wrap into cUSDCMock",
+      "hash": "0xae1767b8032a32324c7d7a88784dd63f00d79d126fb2e11a80540e4bc0ede221",
+      "gasUsed": "349572",
+      "block": "149962223",
+      "status": "success"
+    },
+    {
+      "label": "Bob: setOperator(vault)",
+      "hash": "0xeef0357b0b5a977b21e5f59be24baff4e0b6dca2537c1efa5c722edb5191f927",
+      "gasUsed": "34110",
+      "block": "149962228",
+      "status": "success"
+    },
+    {
+      "label": "Bob: deposit cUSDCMock",
+      "hash": "0xb8e27eb357395607e895de9797ac2c647b7159a2aa53fe5c3f943ef1f2ba2494",
+      "gasUsed": "664378",
+      "block": "149962266",
+      "status": "success"
+    },
+    {
+      "label": "helper 0: mint cWBNBMock underlying",
+      "hash": "0xd822045b21222819ea235017696b992671922e0a967de10dfc44758f28aa71d1",
+      "gasUsed": "51315",
+      "block": "149962273",
+      "status": "success"
+    },
+    {
+      "label": "helper 0: approve wrapper",
+      "hash": "0x572752833a001ccac231009419b5132deb46ac3922016f6ab43fe7a5b7819f12",
+      "gasUsed": "46366",
+      "block": "149962278",
+      "status": "success"
+    },
+    {
+      "label": "helper 0: wrap into cWBNBMock",
+      "hash": "0x884cd093a900489b593c06324ebb8f6f2f57ad96720390ffa67127a76e1c1109",
+      "gasUsed": "346954",
+      "block": "149962283",
+      "status": "success"
+    },
+    {
+      "label": "helper 0: setOperator(vault)",
+      "hash": "0x340d30cdcb8290c5f2a17111b9ea48fa7227bc5819f01c0244c7545d0351e04b",
+      "gasUsed": "29117",
+      "block": "149962289",
+      "status": "success"
+    },
+    {
+      "label": "helper 0: deposit cWBNBMock",
+      "hash": "0xade152db9e60ea00593b3d07cec8efb31c29ca0a647c9fbcb94b20280eaa9a7b",
+      "gasUsed": "672309",
+      "block": "149962324",
+      "status": "success"
+    },
+    {
+      "label": "helper 1: mint cWBNBMock underlying",
+      "hash": "0xa05833e4867ab82a171c535488699866264812a909160065a134bcc6b22eb382",
+      "gasUsed": "51315",
+      "block": "149962330",
+      "status": "success"
+    },
+    {
+      "label": "helper 1: approve wrapper",
+      "hash": "0xea0c189042151a9f0efcbbe334e07ce38ffbc53a713e42057b26755eb0d5e967",
+      "gasUsed": "46366",
+      "block": "149962335",
+      "status": "success"
+    },
+    {
+      "label": "helper 1: wrap into cWBNBMock",
+      "hash": "0x5650fa60b57a8064be60b557ae93a7119421757d10e2fdab928c4f45276060e1",
+      "gasUsed": "346954",
+      "block": "149962341",
+      "status": "success"
+    },
+    {
+      "label": "helper 1: setOperator(vault)",
+      "hash": "0x78f2156870d31ab1a357b9cba678eb4ecd6737a315a4905bc7efc0d3ccf842a9",
+      "gasUsed": "29117",
+      "block": "149962348",
+      "status": "success"
+    },
+    {
+      "label": "helper 1: deposit cWBNBMock",
+      "hash": "0xe75ea4b290b92cebd1c77605f9783e65a79efdac08e1ed4ff6406f7afa9394c2",
+      "gasUsed": "672309",
+      "block": "149962392",
+      "status": "success"
+    },
+    {
+      "label": "helper 3: mint cWBNBMock underlying",
+      "hash": "0xb6bfadf1ebf035d1d84a7c0a45ffb648f8f8c1574632d39bbdb45f3e6f8c1fb0",
+      "gasUsed": "51315",
+      "block": "149962399",
+      "status": "success"
+    },
+    {
+      "label": "helper 3: approve wrapper",
+      "hash": "0xb0759af316d0a2d6cbb5c0cc167882ddf8e9667dbbe5cbbe15ca211b5196a8bf",
+      "gasUsed": "46366",
+      "block": "149962405",
+      "status": "success"
+    },
+    {
+      "label": "helper 3: wrap into cWBNBMock",
+      "hash": "0x21f49eac381269c5c7bf5b8d6b4e3f99da69f4eabc2debfdc5b7b9b8a6cef1f3",
+      "gasUsed": "346954",
+      "block": "149962411",
+      "status": "success"
+    },
+    {
+      "label": "helper 3: setOperator(vault)",
+      "hash": "0xa61a7463f45be32b9b95d0a988b885a40a6afab7ce0f4d80296391e591f83012",
+      "gasUsed": "29117",
+      "block": "149962419",
+      "status": "success"
+    },
+    {
+      "label": "helper 3: deposit cWBNBMock",
+      "hash": "0x7467d70cfd93cec14a1ef2068c0c14b9d0fdfbc750a980d62ce77c02cd5a1c06",
+      "gasUsed": "672309",
+      "block": "149962464",
+      "status": "success"
+    }
+  ]
+}

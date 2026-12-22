@@ -49,7 +49,14 @@
     "verify": "node evidence/verify.ts",
     "demo:run": "node scripts/demo/run.ts",
     "demo:measure": "node scripts/demo/measure.ts",
-    "demo:cancel-open": "node scripts/demo/cancel-open.ts"
+    "demo:cancel-open": "node scripts/demo/cancel-open.ts",
+    "attacks:testnet": "node scripts/attacks/run-testnet.ts",
+    "fixtures:sandwiches": "node evidence/fixtures/fetch-sandwiches.ts",
+    "proof": "node evidence/proof.ts",
+    "proof:record": "node evidence/record-mock.ts",
+    "test:unit": "hardhat test test/FathomMarket.ts test/FathomVault.ts test/day1/FHECounter.ts test/day1/MatchBench.ts test/gas/FathomHCU.ts",
+    "slither": "slither contracts/FathomMarket.sol --fail-high",
+    "two-traders": "node evidence/two-traders.ts"
   },
   "dependencies": {
     "@fhevm/solidity": "^0.14.9",
