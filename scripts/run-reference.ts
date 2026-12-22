@@ -3,9 +3,13 @@
 import { spawnSync } from 'node:child_process';
 
 const batches = process.argv[2] ?? '100';
-const r = spawnSync('npx', ['hardhat', 'test', 'test/reference/FathomReference.ts'], {
-  stdio: 'inherit',
-  shell: true,
-  env: { ...process.env, REF_BATCHES: batches },
-});
+const r = spawnSync(
+  'npx',
+  ['hardhat', 'test', 'test/reference/ReferencePlan.ts', 'test/reference/FathomReference.ts'],
+  {
+    stdio: 'inherit',
+    shell: true,
+    env: { ...process.env, REF_BATCHES: batches },
+  },
+);
 process.exit(r.status ?? 1);
