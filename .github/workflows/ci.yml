@@ -7,6 +7,7 @@ on:
 permissions:
   contents: read
 
+# No secrets and no network beyond installing dependencies: everything runs on the local FHE mock.
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -20,7 +21,35 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm compile
-      - run: pnpm lint
+      - name: Lint and format check
+        run: pnpm lint
       - run: pnpm typecheck
-      # Mock mode only: no keys, no RPC, no secrets.
-      - run: pnpm test
+      - name: Unit tests (vault, market, day 1, HCU)
+        run: pnpm test:unit
+      - name: Attack suite (PRD attacks 3 to 12)
+        run: pnpm test:attacks
+      - name: Reference matcher (100 random batches)
+        run: pnpm test:reference
+      - name: Proof table in sync with evidence/data
+        run: pnpm proof --check
+
+  slither:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.24.0
+          cache: pnpm
+      # The Solidity dependencies (@fhevm, @openzeppelin) come from node_modules.
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Install Slither (pinned)
+        run: pip install slither-analyzer==0.11.3 crytic-compile==0.3.11 solc-select==1.1.0 && solc-select install 0.8.27 && solc-select use 0.8.27
+      # Fails on any high-severity finding not triaged in slither.db.json. Each triaged one is explained in
+      # docs/SLITHER.md; the check stays on.
+      - name: Slither
+        run: pnpm slither
