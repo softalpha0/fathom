@@ -130,7 +130,9 @@ Each attack is an automated test, **a run on BSC testnet with its tx hash record
 | 5 | Replay or double-settle of a batch | Second settle reverts (batch state is public) |
 | 6 | Cancel and fill race | Exactly one succeeds |
 | 7 | Non-owner tries to decrypt another trader's handle | ACL denies it |
-| 8 | Auditor tries to withdraw | No spend rights, reverts |
+| 8 | Vault owner registers a rogue market to read and take balances | Possible only before `finalize()`; after it the lists are frozen and the owner is the zero address |
+| 9 | One address fills a side with empty orders | One order per address per side per batch; many addresses can still fill a side (a known limit) |
+| 10 | Auditor tries to withdraw | No spend rights, reverts (to build in phase 2) |
 
 **Correctness, not only defence.** Attacks prove Fathom doesn't leak. Judges also need to see it fills *honest* orders correctly. Run N random batches (target: 100+ in mock mode, 20+ on testnet) through Fathom and through a plain, unencrypted reference matcher in the test suite, and check every fill matches to the unit. Report it as "N of N batches matched the reference".
 

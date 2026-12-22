@@ -72,6 +72,7 @@ Every handle written for a trader is allowed to that trader with `FHE.allow`. Te
 - **Cancel after seeing the price.** A trader can cancel an order until its batch settles. Once the feed moves after the batch closes, they can see where it will settle and cancel if they don't like it. That is a free option for the trader, paid for by the other side.
 - **Settlement timing.** Anyone can settle a closed batch, at a moment they choose, as long as the feed is no older than 2 hours (`MAX_PRICE_AGE`). The caller can wait for a feed update that suits them.
 - **Slot spam.** Each address gets one order per side per batch, so one address cannot fill a side. Six different addresses still can, at one transaction (and its gas) each ([test/attacks/09-slot-spam.ts](test/attacks/09-slot-spam.ts)). This is not solved.
+- **A cancelled order keeps its slot.** Cancelling returns the funds, but the order still counts toward the side's 6 slots, and that trader cannot place another order on that side in the same batch. They can order again in the next batch.
 - **Price outside the ladder.** If the feed moves out of a batch's $18 ladder before settlement, `settle` reverts and that batch's traders cancel to unlock their funds.
 - **Whole-dollar ticks, price cap.** Settlement prices are whole-dollar ticks, up to `PRICE_CAP` = $100,000, which bounds one order to about 184 million base tokens. See [docs/GAS.md](docs/GAS.md#limits-of-this-version).
 
