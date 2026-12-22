@@ -17,26 +17,27 @@ Reproduce with a funded testnet wallet in `.env`: `pnpm day1:counter`, `pnpm day
 
 ## Fathom market: measured cost
 
-Measured with the real vault and market contracts, not the Day 1 benchmark. Gas is from BSC testnet receipts, linked in [JUDGES.md](JUDGES.md). HCU is from the local FHE mock, because receipts do not report it (`pnpm test:hcu`).
+Measured with the live vault and market (per-batch ladders, one order per address per side). Gas is from BSC testnet receipts, linked in [JUDGES.md](JUDGES.md): the end-to-end run of 2026-12-22 10:22 UTC and the larger batches of 2026-12-22 10:24 UTC and 2026-12-22 10:37 UTC. HCU is from the local FHE mock, because receipts do not report it (`pnpm test:hcu`).
 
-| Step              | Gas (testnet receipt) | HCU (mock) | Depth (mock) |
-| ----------------- | --------------------- | ---------- | ------------ |
-| deposit           | 691,721               | 748,032    | 369,000      |
-| placeOrder (buy)  | 893,666               | 1,791,064  | 1,629,000    |
-| placeOrder (sell) | 865,426               | 711,064    | 549,000      |
-| cancelOrder       | 181,319               | 162,000    | 162,000      |
-| settle 1 + 1      | 987,365               | 2,857,128  | 1,379,000    |
-| settle 3 + 3      | 2,467,293             | 8,225,320  | 2,141,000    |
-| settle 6 + 6      | 4,766,999             | 16,277,576 | 3,284,000    |
-| withdraw          | 776,792               | 952,064    | 573,000      |
+| Step                                                   | Gas (testnet receipt) | HCU (mock) | Depth (mock) |
+| ------------------------------------------------------ | --------------------- | ---------- | ------------ |
+| deposit                                                | 691,733               | 748,032    | 369,000      |
+| placeOrder (buy, first of the batch: fixes the ladder) | 961,666               | 1,791,064  | 1,629,000    |
+| placeOrder (sell)                                      | 891,090               | 711,064    | 549,000      |
+| cancelOrder                                            | 181,186               | 162,000    | 162,000      |
+| settle 1 + 1                                           | 965,229               | 2,857,128  | 1,379,000    |
+| settle 3 + 3                                           | 2,466,267             | 8,225,320  | 2,141,000    |
+| settle 6 + 6                                           | 4,813,805             | 16,277,576 | 3,284,000    |
+| withdraw                                               | 751,401               | 952,064    | 573,000      |
 
 A full batch of 6 + 6 uses 81% of the 20M HCU transaction limit and 66% of the 5M depth limit, and it settled in one transaction on testnet. The cap stays at 6 orders per side.
 
 ### Limits of this version
 
 - **Whole-dollar ticks.** The settlement price is a tick, in whole dollars, so cost = fill × price needs no encrypted division. The feed is rounded to the nearest $2 tick, so a fill can be up to $1 away from the feed.
-- **Fixed ladder.** Ten $2 ticks span $18 around the feed at deploy time. If the feed leaves that range, `settle` reverts with `PriceOutsideLadder` and traders cancel to unlock their funds. This happened to the first testnet market within a day.
-- **Stale prices.** `settle` rejects a price older than 2 hours. Over 60 rounds read on 20 Dec, the feed's updates were 30 to 3,631 seconds apart (median 2,130), so a 1-hour limit would sometimes reject a working feed.
+- **Ladder per batch.** Ten $2 ticks span $18, centred on the feed when the batch's first order arrives. If the feed moves out of that range before settlement, `settle` reverts with `PriceOutsideLadder` and the batch's traders cancel to unlock their funds. The next batch gets a new ladder.
+- **Price cap.** Prices go up to `PRICE_CAP` = $100,000, so one order is at most `MAX_SIZE` = 2^64 / 100,000, about 184 million base tokens at 6 decimals. No size × price product can overflow `euint64`.
+- **Stale prices.** Opening a ladder and settling both reject a price older than 2 hours. Over 60 rounds read on 20 Dec, the feed's updates were 30 to 3,631 seconds apart (median 2,130), so a 1-hour limit would sometimes reject a working feed.
 
 ## 1. fhEVM on chain 97
 
