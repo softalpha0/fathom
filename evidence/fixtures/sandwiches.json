@@ -1,0 +1,597 @@
+{
+  "chainId": 56,
+  "fetchedAt": "2026-12-22T12:58:28.785Z",
+  "script": "evidence/fixtures/fetch-sandwiches.ts",
+  "rpc": {
+    "logs": ["https://public-bsc-mainnet.fastnode.io", "https://1rpc.io/bnb"],
+    "reads": [
+      "https://bsc-rpc.publicnode.com",
+      "https://bsc-dataseed.bnbchain.org",
+      "https://bsc-dataseed1.defibit.io",
+      "https://bsc-dataseed1.ninicoin.io"
+    ]
+  },
+  "method": "Every PancakeSwap V2 pool with a stablecoin or WBNB side. Same block and pool, same actor (sender, or contract called other than the PancakeSwap router): the swap directly before the victim in the pool goes the same way as the victim, and a later swap in the block sells 99% to 101% of what it bought, at a profit for the actor. Loss = constant-product output with the 0.25% fee at the reserves before the front-run, minus what the victim got. Reserves come from the pool Sync events.",
+  "factory": "0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73",
+  "scanned": {
+    "fromBlock": "140825929",
+    "toBlock": "140834878",
+    "blocks": "8950"
+  },
+  "casesFound": 11,
+  "totalLossUsdInScan": "37.47",
+  "cases": [
+    {
+      "block": "140834808",
+      "pool": "0x6dbf0e5c6d12daa8440b11c7d682baa4e969634d",
+      "pair": "WBNB/空气币",
+      "token0": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+      "token1": "0xF743d5f2389cBDAea06f6F36F5C0b4eb208f7777",
+      "frontRun": {
+        "tx": "0x44fb254ae746ca5bdc404b972b02dd185b28c00a245a45cb4aeb91f66881037d",
+        "from": "0xdb785d71cb598718738d11a881727c1a02b2249d",
+        "to": "0xf5dbdca707138e385283defebec9e76232e687ce",
+        "amountIn": "852701434598146099",
+        "amountOut": "3715089406407944322279976",
+        "link": "https://bscscan.com/tx/0x44fb254ae746ca5bdc404b972b02dd185b28c00a245a45cb4aeb91f66881037d"
+      },
+      "victim": {
+        "tx": "0x3fa6721eb606ef8a12781ec7a63126b71f292a08b19572a4d1e7385c6dcaf70c",
+        "from": "0xd78c5238055abd21f93626fd25c03bb43973640f",
+        "to": "0x5994814f2c4040b863a0125a45de152a8c2a4dec",
+        "viaPancakeRouter": false,
+        "selector": "0xf2c42696",
+        "tokenIn": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+        "tokenInSymbol": "WBNB",
+        "tokenInDecimals": 18,
+        "tokenOut": "0xF743d5f2389cBDAea06f6F36F5C0b4eb208f7777",
+        "tokenOutSymbol": "空气币",
+        "tokenOutDecimals": 18,
+        "amountIn": "335841569188347301",
+        "amountOut": "1404520722281291859041631",
+        "link": "https://bscscan.com/tx/0x3fa6721eb606ef8a12781ec7a63126b71f292a08b19572a4d1e7385c6dcaf70c"
+      },
+      "backRun": {
+        "tx": "0x3653ba4487b32d304c475c2e8c586e08c475533bba8f772d79bfc28790b54820",
+        "from": "0x8d451c9cbeab2fdb48279bca0bdadd6674c7c479",
+        "to": "0xf5dbdca707138e385283defebec9e76232e687ce",
+        "amountIn": "3677938512343864879057177",
+        "amountOut": "859408140029759991",
+        "link": "https://bscscan.com/tx/0x3653ba4487b32d304c475c2e8c586e08c475533bba8f772d79bfc28790b54820"
+      },
+      "actorMatchedOn": "contract called",
+      "reservesBeforeFrontRun": {
+        "reserve0": "28423381153271532429",
+        "reserve1": "127861769653958279251299381"
+      },
+      "victimWouldHaveGot": "1489442015562246369665308",
+      "victimGot": "1404520722281291859041631",
+      "loss": "84921293280954510623677",
+      "lossToken": "0xF743d5f2389cBDAea06f6F36F5C0b4eb208f7777",
+      "lossUsd": "8.37",
+      "usdSource": "WBNB at 443.2086 USDT: PancakeSwap V2 WBNB/USDT reserves, Sync in block 140834797",
+      "actorProfitInInputToken": "6706705431613892",
+      "otherSwapsBetweenFrontRunAndVictim": []
+    },
+    {
+      "block": "140834630",
+      "pool": "0x6dbf0e5c6d12daa8440b11c7d682baa4e969634d",
+      "pair": "WBNB/空气币",
+      "token0": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+      "token1": "0xF743d5f2389cBDAea06f6F36F5C0b4eb208f7777",
+      "frontRun": {
+        "tx": "0x853f6bea1c1f08412f6093341996940cb76e86af2f1cb7f55a86245103473ec1",
+        "from": "0x7d4ca58337ec98bd060c0e2c452ccb42f7f729c6",
+        "to": "0x07d9fe3e5f317c1facb985e1dee13fcec59777a3",
+        "amountIn": "565411972298169216",
+        "amountOut": "2764864051433155396877224",
+        "link": "https://bscscan.com/tx/0x853f6bea1c1f08412f6093341996940cb76e86af2f1cb7f55a86245103473ec1"
+      },
+      "victim": {
+        "tx": "0x46fa18a0b6956271f800e5fbf45576cf9446766303c081f579d6d9913a301c7d",
+        "from": "0x01fe004d770b24ebfe771e37090addf75183b065",
+        "to": "0x836b336fca26913176efc45a5a6e5e72cd7bd13b",
+        "viaPancakeRouter": false,
+        "selector": "0x814920c0",
+        "tokenIn": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+        "tokenInSymbol": "WBNB",
+        "tokenInDecimals": 18,
+        "tokenOut": "0xF743d5f2389cBDAea06f6F36F5C0b4eb208f7777",
+        "tokenOutSymbol": "空气币",
+        "tokenOutDecimals": 18,
+        "amountIn": "942353287163615334",
+        "amountOut": "4364265926261299898769143",
+        "link": "https://bscscan.com/tx/0x46fa18a0b6956271f800e5fbf45576cf9446766303c081f579d6d9913a301c7d"
+      },
+      "backRun": {
+        "tx": "0xad95058efca656c7d8c955a40575bdfecf9590dbb1232a491d75b36b5d789553",
+        "from": "0xddd4c1cc33eea8ef0423a88b8b53c41d228c81a0",
+        "to": "0x07d9fe3e5f317c1facb985e1dee13fcec59777a3",
+        "amountIn": "2737215410918823842908452",
+        "amountOut": "595496212065382214",
+        "link": "https://bscscan.com/tx/0xad95058efca656c7d8c955a40575bdfecf9590dbb1232a491d75b36b5d789553"
+      },
+      "actorMatchedOn": "contract called",
+      "reservesBeforeFrontRun": {
+        "reserve0": "26943834427405033333",
+        "reserve1": "134850404755050635980572997"
+      },
+      "victimWouldHaveGot": "4545968830878396007544651",
+      "victimGot": "4364265926261299898769143",
+      "loss": "181702904617096108775508",
+      "lossToken": "0xF743d5f2389cBDAea06f6F36F5C0b4eb208f7777",
+      "lossUsd": "16.09",
+      "usdSource": "WBNB at 443.2357 USDT: PancakeSwap V2 WBNB/USDT reserves, Sync in block 140834622",
+      "actorProfitInInputToken": "30084239767212998",
+      "otherSwapsBetweenFrontRunAndVictim": []
+    },
+    {
+      "block": "140834363",
+      "pool": "0x9759e1d595b229320336e5ed9237ecab521cfa53",
+      "pair": "WBNB/GALAXYCOIN",
+      "token0": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+      "token1": "0xD1DfC4D9F43EdACe4004a8A8E794DdBE8A2e7777",
+      "frontRun": {
+        "tx": "0xb39698fbd9a97ac6b4db3c74339025a26da6478aa91d57c299431b276b34e8c3",
+        "from": "0x63c81a88031765408b8936b2234f990125b14a82",
+        "to": "0xf5dbdca707138e385283defebec9e76232e687ce",
+        "amountIn": "59744047788",
+        "amountOut": "25013325698567905863229",
+        "link": "https://bscscan.com/tx/0xb39698fbd9a97ac6b4db3c74339025a26da6478aa91d57c299431b276b34e8c3"
+      },
+      "victim": {
+        "tx": "0x9752c30350b596eaff68f69e7492492189d8db06195780f7f2debff7c50ec80f",
+        "from": "0xa92f83856cdd0c7006f187636b1a9b6429f8f1d4",
+        "to": "0x10ed43c718714eb63d5aa57b78b54704e256024e",
+        "viaPancakeRouter": true,
+        "selector": "0xb6f9de95",
+        "tokenIn": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+        "tokenInSymbol": "WBNB",
+        "tokenInDecimals": 18,
+        "tokenOut": "0xD1DfC4D9F43EdACe4004a8A8E794DdBE8A2e7777",
+        "tokenOutSymbol": "GALAXYCOIN",
+        "tokenOutDecimals": 18,
+        "amountIn": "2006139249936700",
+        "amountOut": "501206078508782231352111",
+        "link": "https://bscscan.com/tx/0x9752c30350b596eaff68f69e7492492189d8db06195780f7f2debff7c50ec80f"
+      },
+      "backRun": {
+        "tx": "0xb5f0b07f568f10f7d324168816ff3c4227afbe02d4e761a7faf6722cf543983a",
+        "from": "0x76cada61a97777debe055b0e97b4829ee18770bd",
+        "to": "0xf5dbdca707138e385283defebec9e76232e687ce",
+        "amountIn": "25013325698567905863229",
+        "amountOut": "304068662578",
+        "link": "https://bscscan.com/tx/0xb5f0b07f568f10f7d324168816ff3c4227afbe02d4e761a7faf6722cf543983a"
+      },
+      "actorMatchedOn": "contract called",
+      "reservesBeforeFrontRun": {
+        "reserve0": "1194880955770",
+        "reserve1": "526533640461018898347865"
+      },
+      "victimWouldHaveGot": "526219432241541723859156",
+      "victimGot": "501206078508782231352111",
+      "loss": "25013353732759492507045",
+      "lossToken": "0xD1DfC4D9F43EdACe4004a8A8E794DdBE8A2e7777",
+      "lossUsd": "0.00",
+      "usdSource": "WBNB at 443.1413 USDT: PancakeSwap V2 WBNB/USDT reserves, Sync in block 140834298",
+      "actorProfitInInputToken": "244324614790",
+      "otherSwapsBetweenFrontRunAndVictim": []
+    },
+    {
+      "block": "140832933",
+      "pool": "0x16155fed6b8a09d18648835c520f1718d2cfc058",
+      "pair": "burn/WBNB",
+      "token0": "0x4f6e8d05DB7452C70B39E1DF4a5a037D7b0251A4",
+      "token1": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+      "frontRun": {
+        "tx": "0x26cd3821a40ca0181382ab3304469bfeec0293f00137dbce89a08d9492b56293",
+        "from": "0xb024856325287de07893a00e083aff9c538e75e2",
+        "to": "0xf5dbdca707138e385283defebec9e76232e687ce",
+        "amountIn": "8208195408817260",
+        "amountOut": "555267642029576318766907",
+        "link": "https://bscscan.com/tx/0x26cd3821a40ca0181382ab3304469bfeec0293f00137dbce89a08d9492b56293"
+      },
+      "victim": {
+        "tx": "0xe99d6ed861891a20c7b2f75169037d8e9348e8588b357c01ea4dcdb8d628e685",
+        "from": "0x5761241e6a652f3fb8c5748e92d23e79c0aa59bb",
+        "to": "0x5878367897e663982a652bacd8164140c50c3534",
+        "viaPancakeRouter": false,
+        "selector": "0x8ee7398d",
+        "tokenIn": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+        "tokenInSymbol": "WBNB",
+        "tokenInDecimals": 18,
+        "tokenOut": "0x4f6e8d05DB7452C70B39E1DF4a5a037D7b0251A4",
+        "tokenOutSymbol": "burn",
+        "tokenOutDecimals": 18,
+        "amountIn": "15398944960000000",
+        "amountOut": "969340791453053049804253",
+        "link": "https://bscscan.com/tx/0xe99d6ed861891a20c7b2f75169037d8e9348e8588b357c01ea4dcdb8d628e685"
+      },
+      "backRun": {
+        "tx": "0x817a38b6b55ec3ad69f997567b21f4eec58cda307bb477666a6401aedf38a0ec",
+        "from": "0x76cada61a97777debe055b0e97b4829ee18770bd",
+        "to": "0xf5dbdca707138e385283defebec9e76232e687ce",
+        "amountIn": "555267642029576318766907",
+        "amountOut": "8951633063850463",
+        "link": "https://bscscan.com/tx/0x817a38b6b55ec3ad69f997567b21f4eec58cda307bb477666a6401aedf38a0ec"
+      },
+      "actorMatchedOn": "contract called",
+      "reservesBeforeFrontRun": {
+        "reserve0": "21965240344153203679766007",
+        "reserve1": "315699823416048437"
+      },
+      "victimWouldHaveGot": "1019137458692967243024742",
+      "victimGot": "969340791453053049804253",
+      "loss": "49796667239914193220489",
+      "lossToken": "0x4f6e8d05DB7452C70B39E1DF4a5a037D7b0251A4",
+      "lossUsd": "0.32",
+      "usdSource": "WBNB at 442.9273 USDT: PancakeSwap V2 WBNB/USDT reserves, Sync in block 140832919",
+      "actorProfitInInputToken": "743437655033203",
+      "otherSwapsBetweenFrontRunAndVictim": []
+    },
+    {
+      "block": "140828843",
+      "pool": "0x12dabfce08ef59c24cdee6c488e05179fb8d64d9",
+      "pair": "WBNB/GPC",
+      "token0": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+      "token1": "0xD3c304697f63B279cd314F92c19cDBE5E5b1631A",
+      "frontRun": {
+        "tx": "0xb790f15a4ce26f1bb367ea5ec790bd2fa673ea17e030cf13719cb38d2150c827",
+        "from": "0x63c81a88031765408b8936b2234f990125b14a82",
+        "to": "0xf5dbdca707138e385283defebec9e76232e687ce",
+        "amountIn": "1031923540146274631",
+        "amountOut": "387036966876610824113518",
+        "link": "https://bscscan.com/tx/0xb790f15a4ce26f1bb367ea5ec790bd2fa673ea17e030cf13719cb38d2150c827"
+      },
+      "victim": {
+        "tx": "0x5587b003f170082c372f7aae53f385a9a6553c1272874b4ed2aca5023277396b",
+        "from": "0x1021ef4973a9c6d1d1f7f13ed9bb90c200d1dabf",
+        "to": "0xb4a3140a3ec0012dbd100f5bce9257ffead86587",
+        "viaPancakeRouter": false,
+        "selector": "0xe80966b0",
+        "tokenIn": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+        "tokenInSymbol": "WBNB",
+        "tokenInDecimals": 18,
+        "tokenOut": "0xD3c304697f63B279cd314F92c19cDBE5E5b1631A",
+        "tokenOutSymbol": "GPC",
+        "tokenOutDecimals": 18,
+        "amountIn": "607013847144867383",
+        "amountOut": "225807184330688128431522",
+        "link": "https://bscscan.com/tx/0x5587b003f170082c372f7aae53f385a9a6553c1272874b4ed2aca5023277396b"
+      },
+      "backRun": {
+        "tx": "0x6ccfea5466fc1a01401e0c2c573e5af0efec13ddee908251dd8fe905d5c8a176",
+        "from": "0x76cada61a97777debe055b0e97b4829ee18770bd",
+        "to": "0xf5dbdca707138e385283defebec9e76232e687ce",
+        "amountIn": "387036966876610824113518",
+        "amountOut": "1033026321778953357",
+        "link": "https://bscscan.com/tx/0x6ccfea5466fc1a01401e0c2c573e5af0efec13ddee908251dd8fe905d5c8a176"
+      },
+      "actorMatchedOn": "contract called",
+      "reservesBeforeFrontRun": {
+        "reserve0": "198612618701800923249",
+        "reserve1": "75066100129760590810028794"
+      },
+      "victimWouldHaveGot": "228153181858406917030461",
+      "victimGot": "225807184330688128431522",
+      "loss": "2345997527718788598939",
+      "lossToken": "0xD3c304697f63B279cd314F92c19cDBE5E5b1631A",
+      "lossUsd": "2.75",
+      "usdSource": "WBNB at 443.6687 USDT: PancakeSwap V2 WBNB/USDT reserves, Sync in block 140828837",
+      "actorProfitInInputToken": "1102781632678726",
+      "otherSwapsBetweenFrontRunAndVictim": []
+    },
+    {
+      "block": "140828353",
+      "pool": "0x12dabfce08ef59c24cdee6c488e05179fb8d64d9",
+      "pair": "WBNB/GPC",
+      "token0": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+      "token1": "0xD3c304697f63B279cd314F92c19cDBE5E5b1631A",
+      "frontRun": {
+        "tx": "0x557895948577ad46861c8612e71ad6efcddc8a515925fcfe369ca647060d4080",
+        "from": "0x7d4ca58337ec98bd060c0e2c452ccb42f7f729c6",
+        "to": "0xf5dbdca707138e385283defebec9e76232e687ce",
+        "amountIn": "933136975079935098",
+        "amountOut": "355140073727868263674479",
+        "link": "https://bscscan.com/tx/0x557895948577ad46861c8612e71ad6efcddc8a515925fcfe369ca647060d4080"
+      },
+      "victim": {
+        "tx": "0x40193c946d385fb7ae7ad3b07bf1d992fc0e0f6c671b3514e1f0c10bcbd81a3a",
+        "from": "0x855ecb8fad068e72297253c8fbd24af76fd4f8b3",
+        "to": "0xb4a3140a3ec0012dbd100f5bce9257ffead86587",
+        "viaPancakeRouter": false,
+        "selector": "0xe80966b0",
+        "tokenIn": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+        "tokenInSymbol": "WBNB",
+        "tokenInDecimals": 18,
+        "tokenOut": "0xD3c304697f63B279cd314F92c19cDBE5E5b1631A",
+        "tokenOutSymbol": "GPC",
+        "tokenOutDecimals": 18,
+        "amountIn": "1413843901636265191",
+        "amountOut": "531771892108146780997494",
+        "link": "https://bscscan.com/tx/0x40193c946d385fb7ae7ad3b07bf1d992fc0e0f6c671b3514e1f0c10bcbd81a3a"
+      },
+      "backRun": {
+        "tx": "0x636f1f67e0f54413b7134f6f03ba766a7e7979828e7ac2eac55dfbedbc612bdf",
+        "from": "0x76cada61a97777debe055b0e97b4829ee18770bd",
+        "to": "0xf5dbdca707138e385283defebec9e76232e687ce",
+        "amountIn": "355140073727868263674479",
+        "amountOut": "941748864505973524",
+        "link": "https://bscscan.com/tx/0x636f1f67e0f54413b7134f6f03ba766a7e7979828e7ac2eac55dfbedbc612bdf"
+      },
+      "actorMatchedOn": "contract called",
+      "reservesBeforeFrontRun": {
+        "reserve0": "197207386689590696484",
+        "reserve1": "75597872021868737591026288"
+      },
+      "victimWouldHaveGot": "536791955178586739173356",
+      "victimGot": "531771892108146780997494",
+      "loss": "5020063070439958175862",
+      "lossToken": "0xD3c304697f63B279cd314F92c19cDBE5E5b1631A",
+      "lossUsd": "5.82",
+      "usdSource": "WBNB at 444.4339 USDT: PancakeSwap V2 WBNB/USDT reserves, Sync in block 140828340",
+      "actorProfitInInputToken": "8611889426038426",
+      "otherSwapsBetweenFrontRunAndVictim": []
+    },
+    {
+      "block": "140827871",
+      "pool": "0xe518025b12f424f825f3b53c8d4a747ccbfc6127",
+      "pair": "$BANANA/WBNB",
+      "token0": "0x3d4f0513E8a29669B960f9dBcA61861548A9A760",
+      "token1": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+      "frontRun": {
+        "tx": "0x90d0bf9781beff842fd28eabee7f77d9044df3f925609d946cc51853a7ce7caf",
+        "from": "0x8baca50eeba5ab94bb194f65ace681a07534b2e2",
+        "to": "0x80a4db534975a6e9c1f03541ded2d04341dbb818",
+        "amountIn": "5806476788658348736141",
+        "amountOut": "16922561429751395",
+        "link": "https://bscscan.com/tx/0x90d0bf9781beff842fd28eabee7f77d9044df3f925609d946cc51853a7ce7caf"
+      },
+      "victim": {
+        "tx": "0x60fb81d85a843bf0fcd25739789f2fc114d6e4d2f55c01d06e2d1289808bdae0",
+        "from": "0x3970460c404b98c67c50f7017fc050276b3192c5",
+        "to": "0x10ed43c718714eb63d5aa57b78b54704e256024e",
+        "viaPancakeRouter": true,
+        "selector": "0x791ac947",
+        "tokenIn": "0x3d4f0513E8a29669B960f9dBcA61861548A9A760",
+        "tokenInSymbol": "$BANANA",
+        "tokenInDecimals": 18,
+        "tokenOut": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+        "tokenOutSymbol": "WBNB",
+        "tokenOutDecimals": 18,
+        "amountIn": "42737226701213845438",
+        "amountOut": "33845738345940",
+        "link": "https://bscscan.com/tx/0x60fb81d85a843bf0fcd25739789f2fc114d6e4d2f55c01d06e2d1289808bdae0"
+      },
+      "backRun": {
+        "tx": "0xdd1aca078b92d57491dec7d2a9aa7643a72c0dda8f60e2770ecd4eb3dbd4dd75",
+        "from": "0xb2ee832104ae7178abf81c70221c20cd02383350",
+        "to": "0x80a4db534975a6e9c1f03541ded2d04341dbb818",
+        "amountIn": "17036774492905430",
+        "amountOut": "5848751323271448974524",
+        "link": "https://bscscan.com/tx/0xdd1aca078b92d57491dec7d2a9aa7643a72c0dda8f60e2770ecd4eb3dbd4dd75"
+      },
+      "actorMatchedOn": "contract called",
+      "reservesBeforeFrontRun": {
+        "reserve0": "2182447954431768271355",
+        "reserve1": "23299091269618436"
+      },
+      "victimWouldHaveGot": "446388417956270",
+      "victimGot": "33845738345940",
+      "loss": "412542679610330",
+      "lossToken": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+      "lossUsd": "0.18",
+      "usdSource": "WBNB at 444.6672 USDT: PancakeSwap V2 WBNB/USDT reserves, Sync in block 140827863",
+      "actorProfitInInputToken": "42274534613100238383",
+      "otherSwapsBetweenFrontRunAndVictim": []
+    },
+    {
+      "block": "140827022",
+      "pool": "0xd4cef54c560a4d26076b25413c13130a42cb644f",
+      "pair": "WBNB/同行者",
+      "token0": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+      "token1": "0xD0B1923241C08986614Ac647E8fF76737Dbe7777",
+      "frontRun": {
+        "tx": "0xb39cba8aaa8943bbf2cf60c380dd95f15d0c26b5142601649cd2b222ac45e6df",
+        "from": "0x7d4ca58337ec98bd060c0e2c452ccb42f7f729c6",
+        "to": "0x07d9fe3e5f317c1facb985e1dee13fcec59777a3",
+        "amountIn": "67346192758863616",
+        "amountOut": "3502350330325922802813378",
+        "link": "https://bscscan.com/tx/0xb39cba8aaa8943bbf2cf60c380dd95f15d0c26b5142601649cd2b222ac45e6df"
+      },
+      "victim": {
+        "tx": "0xe8db02d7f32cd846107e905e3c8a0e6a8cdb4cfbf104961f99b1d38d157abbce",
+        "from": "0xceec16dfb8bea6f05696e695da3d78eac5ef5532",
+        "to": "0xceec16dfb8bea6f05696e695da3d78eac5ef5532",
+        "viaPancakeRouter": false,
+        "selector": "0x34fcd5be",
+        "tokenIn": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+        "tokenInSymbol": "WBNB",
+        "tokenInDecimals": 18,
+        "tokenOut": "0xD0B1923241C08986614Ac647E8fF76737Dbe7777",
+        "tokenOutSymbol": "同行者",
+        "tokenOutDecimals": 18,
+        "amountIn": "112243654560798323",
+        "amountOut": "5710893295194883692144864",
+        "link": "https://bscscan.com/tx/0xe8db02d7f32cd846107e905e3c8a0e6a8cdb4cfbf104961f99b1d38d157abbce"
+      },
+      "backRun": {
+        "tx": "0xc6d7bbf78642ca20a3b0307ac0cf1fa2ef56c000c02cc0180caa5b98e09ff301",
+        "from": "0xddd4c1cc33eea8ef0423a88b8b53c41d228c81a0",
+        "to": "0x07d9fe3e5f317c1facb985e1dee13fcec59777a3",
+        "amountIn": "3467326827022663574785245",
+        "amountOut": "68173294469467569",
+        "link": "https://bscscan.com/tx/0xc6d7bbf78642ca20a3b0307ac0cf1fa2ef56c000c02cc0180caa5b98e09ff301"
+      },
+      "actorMatchedOn": "contract called",
+      "reservesBeforeFrontRun": {
+        "reserve0": "8104132517029020892",
+        "reserve1": "426015437587520037285525910"
+      },
+      "victimWouldHaveGot": "5805432206519082535125918",
+      "victimGot": "5710893295194883692144864",
+      "loss": "94538911324198842981054",
+      "lossToken": "0xD0B1923241C08986614Ac647E8fF76737Dbe7777",
+      "lossUsd": "0.80",
+      "usdSource": "WBNB at 445.1460 USDT: PancakeSwap V2 WBNB/USDT reserves, Sync in block 140827020",
+      "actorProfitInInputToken": "827101710603953",
+      "otherSwapsBetweenFrontRunAndVictim": []
+    },
+    {
+      "block": "140826385",
+      "pool": "0xf69760e797a7ccb8dde867ced92c32ee92b9e78b",
+      "pair": "USDT/CREO",
+      "token0": "0x55d398326f99059fF775485246999027B3197955",
+      "token1": "0x9521728bF66a867BC65A93Ece4a543D817871Eb7",
+      "frontRun": {
+        "tx": "0x0d88aeff1df9d4cbc7640f9f722ce172b78f862191f344b6e41f7b5342df84e5",
+        "from": "0xb024856325287de07893a00e083aff9c538e75e2",
+        "to": "0xf5dbdca707138e385283defebec9e76232e687ce",
+        "amountIn": "148000000000000000000",
+        "amountOut": "121355514651999563081151",
+        "link": "https://bscscan.com/tx/0x0d88aeff1df9d4cbc7640f9f722ce172b78f862191f344b6e41f7b5342df84e5"
+      },
+      "victim": {
+        "tx": "0x7130afd6252575a26643db988cc70473b65d14a2c4e74d9bd4f7fcc6e6036c8d",
+        "from": "0xa86fa66c39582639aa294e8f79062423552db08f",
+        "to": "0x5994814f2c4040b863a0125a45de152a8c2a4dec",
+        "viaPancakeRouter": false,
+        "selector": "0x0c307f76",
+        "tokenIn": "0x55d398326f99059fF775485246999027B3197955",
+        "tokenInSymbol": "USDT",
+        "tokenInDecimals": 18,
+        "tokenOut": "0x9521728bF66a867BC65A93Ece4a543D817871Eb7",
+        "tokenOutSymbol": "CREO",
+        "tokenOutDecimals": 18,
+        "amountIn": "132367177105894597843",
+        "amountOut": "107152455560386599862244",
+        "link": "https://bscscan.com/tx/0x7130afd6252575a26643db988cc70473b65d14a2c4e74d9bd4f7fcc6e6036c8d"
+      },
+      "backRun": {
+        "tx": "0x20d5c3d5b18e26604bb700e4dd45b4a30d861d1a89746062310b38d2249f28dc",
+        "from": "0xddd4c1cc33eea8ef0423a88b8b53c41d228c81a0",
+        "to": "0xf5dbdca707138e385283defebec9e76232e687ce",
+        "amountIn": "121355514651999563081151",
+        "amountOut": "148961857572724534149",
+        "link": "https://bscscan.com/tx/0x20d5c3d5b18e26604bb700e4dd45b4a30d861d1a89746062310b38d2249f28dc"
+      },
+      "actorMatchedOn": "contract called",
+      "reservesBeforeFrontRun": {
+        "reserve0": "21671371307716584164420",
+        "reserve1": "17935759214865525686484669"
+      },
+      "victimWouldHaveGot": "108614699088541967560549",
+      "victimGot": "107152455560386599862244",
+      "loss": "1462243528155367698305",
+      "lossToken": "0x9521728bF66a867BC65A93Ece4a543D817871Eb7",
+      "lossUsd": "1.77",
+      "usdSource": "USDT taken as $1",
+      "actorProfitInInputToken": "961857572724534149",
+      "otherSwapsBetweenFrontRunAndVictim": []
+    },
+    {
+      "block": "140826232",
+      "pool": "0xf8ca2d66c33e7e079c36eaf62ad4a5040c488310",
+      "pair": "USDT/春晚金羊",
+      "token0": "0x55d398326f99059fF775485246999027B3197955",
+      "token1": "0x681e8971C6F3E242B9f7c1b7d28672F065666666",
+      "frontRun": {
+        "tx": "0xd3b3e233759d7abe7d1e4c8bf58570f86714e44b426ff2c692dfcf9858bbeeb6",
+        "from": "0x63c81a88031765408b8936b2234f990125b14a82",
+        "to": "0xf5dbdca707138e385283defebec9e76232e687ce",
+        "amountIn": "6901270438963023872",
+        "amountOut": "2417022597893327921",
+        "link": "https://bscscan.com/tx/0xd3b3e233759d7abe7d1e4c8bf58570f86714e44b426ff2c692dfcf9858bbeeb6"
+      },
+      "victim": {
+        "tx": "0x695975dc61ff02fce26a95d0505a6ba6ce9b361d38268a737425e93a12ed594b",
+        "from": "0xd0bec4d2f927725e01a25d0f055cef2ad51af765",
+        "to": "0xfaf0f6ce8e79b6c81fb9bb88188f2b3460f36864",
+        "viaPancakeRouter": false,
+        "selector": "0x21df68d2",
+        "tokenIn": "0x55d398326f99059fF775485246999027B3197955",
+        "tokenInSymbol": "USDT",
+        "tokenInDecimals": 18,
+        "tokenOut": "0x681e8971C6F3E242B9f7c1b7d28672F065666666",
+        "tokenOutSymbol": "春晚金羊",
+        "tokenOutDecimals": 18,
+        "amountIn": "18690011250000000000",
+        "amountOut": "5991362389169012495",
+        "link": "https://bscscan.com/tx/0x695975dc61ff02fce26a95d0505a6ba6ce9b361d38268a737425e93a12ed594b"
+      },
+      "backRun": {
+        "tx": "0x0b0415c6678cfeb87a39b174ee97299b394bf709c40acdb7a55fd8f76fbd5081",
+        "from": "0x76cada61a97777debe055b0e97b4829ee18770bd",
+        "to": "0xf5dbdca707138e385283defebec9e76232e687ce",
+        "amountIn": "2417022597893327921",
+        "amountOut": "7368416963798514515",
+        "link": "https://bscscan.com/tx/0x0b0415c6678cfeb87a39b174ee97299b394bf709c40acdb7a55fd8f76fbd5081"
+      },
+      "actorMatchedOn": "contract called",
+      "reservesBeforeFrontRun": {
+        "reserve0": "276050817558520957800",
+        "reserve1": "99340234543490438581"
+      },
+      "victimWouldHaveGot": "6284579169329445468",
+      "victimGot": "5991362389169012495",
+      "loss": "293216780160432973",
+      "lossToken": "0x681e8971C6F3E242B9f7c1b7d28672F065666666",
+      "lossUsd": "0.81",
+      "usdSource": "USDT taken as $1",
+      "actorProfitInInputToken": "467146524835490643",
+      "otherSwapsBetweenFrontRunAndVictim": []
+    },
+    {
+      "block": "140826102",
+      "pool": "0xf8ca2d66c33e7e079c36eaf62ad4a5040c488310",
+      "pair": "USDT/春晚金羊",
+      "token0": "0x55d398326f99059fF775485246999027B3197955",
+      "token1": "0x681e8971C6F3E242B9f7c1b7d28672F065666666",
+      "frontRun": {
+        "tx": "0x73ceea876b0c76a0ff931225721263ac45628756ab7e2876adecfbe131c92418",
+        "from": "0xdb785d71cb598718738d11a881727c1a02b2249d",
+        "to": "0xf5dbdca707138e385283defebec9e76232e687ce",
+        "amountIn": "6604214963460662272",
+        "amountOut": "2525147249647985239",
+        "link": "https://bscscan.com/tx/0x73ceea876b0c76a0ff931225721263ac45628756ab7e2876adecfbe131c92418"
+      },
+      "victim": {
+        "tx": "0x60c8cddcdee4156987c2bb27a9c7ba1df3d1b785ad05732c0c73e61a2bf9a700",
+        "from": "0xd0bec4d2f927725e01a25d0f055cef2ad51af765",
+        "to": "0xfaf0f6ce8e79b6c81fb9bb88188f2b3460f36864",
+        "viaPancakeRouter": false,
+        "selector": "0x21df68d2",
+        "tokenIn": "0x55d398326f99059fF775485246999027B3197955",
+        "tokenInSymbol": "USDT",
+        "tokenInDecimals": 18,
+        "tokenOut": "0x681e8971C6F3E242B9f7c1b7d28672F065666666",
+        "tokenOutSymbol": "春晚金羊",
+        "tokenOutDecimals": 18,
+        "amountIn": "12460007500000000000",
+        "amountOut": "4443950286026625839",
+        "link": "https://bscscan.com/tx/0x60c8cddcdee4156987c2bb27a9c7ba1df3d1b785ad05732c0c73e61a2bf9a700"
+      },
+      "backRun": {
+        "tx": "0x1f8f91334a49bb752472db000f79dc81754adcbbb07268be22acd7c7b7810b01",
+        "from": "0x76cada61a97777debe055b0e97b4829ee18770bd",
+        "to": "0xf5dbdca707138e385283defebec9e76232e687ce",
+        "amountIn": "2525147249647985239",
+        "amountOut": "7182003443366187276",
+        "link": "https://bscscan.com/tx/0x1f8f91334a49bb752472db000f79dc81754adcbbb07268be22acd7c7b7810b01"
+      },
+      "actorMatchedOn": "contract called",
+      "reservesBeforeFrontRun": {
+        "reserve0": "264168598538426482804",
+        "reserve1": "103784184829517064420"
+      },
+      "victimWouldHaveGot": "4663523882743209953",
+      "victimGot": "4443950286026625839",
+      "loss": "219573596716584114",
+      "lossToken": "0x681e8971C6F3E242B9f7c1b7d28672F065666666",
+      "lossUsd": "0.56",
+      "usdSource": "USDT taken as $1",
+      "actorProfitInInputToken": "577788479905525004",
+      "otherSwapsBetweenFrontRunAndVictim": []
+    }
+  ]
+}
