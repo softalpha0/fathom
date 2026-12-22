@@ -2,26 +2,29 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { FEED_ANSWER, FEED_PRICE, LADDER, MAX_PRICE_AGE, PRICE_TICK, deployFathom } from './helpers/fathom.ts';
-import { MIN_SIZE, maxPrice, maxSize } from './reference/matcher.ts';
+import { MAX_SIZE, MIN_SIZE, PRICE_CAP, ladderAt, maxPrice } from './reference/matcher.ts';
 
 const TOP = maxPrice(LADDER);
 const UNIT = 1_000_000n; // 6 decimals
 
 void describe('FathomMarket (mode A)', function () {
-  void it('stores the ladder and the caps as named values', async function () {
+  void it('stores the ladder shape and the caps as named values', async function () {
     const f = await deployFathom();
-    assert.equal(await f.market.read.basePrice(), LADDER.basePrice);
     assert.equal(await f.market.read.tickSize(), LADDER.tickSize);
     assert.equal(await f.market.read.numTicks(), LADDER.numTicks);
-    assert.equal(await f.market.read.maxPrice(), TOP);
-    assert.equal(await f.market.read.maxSize(), maxSize(LADDER));
+    assert.equal(await f.market.read.PRICE_CAP(), PRICE_CAP);
+    assert.equal(await f.market.read.MAX_SIZE(), MAX_SIZE);
+    assert.ok(MAX_SIZE * PRICE_CAP <= 2n ** 64n - 1n, 'no size * price product can wrap');
     assert.equal(await f.market.read.MAX_ORDERS_PER_SIDE(), 6n);
     assert.equal(await f.market.read.MIN_SIZE(), MIN_SIZE);
     assert.equal(await f.market.read.BATCH_SECONDS(), 300n);
   });
 
-  void it('rounds the feed to the nearest tick', async function () {
+  void it('rounds the feed to the nearest tick of the batch ladder', async function () {
     const f = await deployFathom();
+    const [, alice] = f.wallets;
+    await f.place(alice, false, 0n, 0); // the first order fixes the batch's ladder at $428..$446
+    const batch = await f.market.read.currentBatch();
     for (const [answer, tick] of [
       [FEED_ANSWER, 5], // $438.00
       [438_99_000_000n, 5], // $438.99 rounds down
@@ -30,7 +33,7 @@ void describe('FathomMarket (mode A)', function () {
       [446_00_000_000n, 9],
     ] as const) {
       await f.feed.write.set([answer]);
-      const [t, p] = await f.market.read.referenceTick();
+      const [t, p] = await f.market.read.referenceTick([batch]);
       assert.equal(t, tick, `answer ${answer}`);
       assert.equal(p, LADDER.basePrice + BigInt(tick) * LADDER.tickSize);
     }
@@ -114,9 +117,12 @@ void describe('FathomMarket (mode A)', function () {
   void it('an order at MAX_SIZE fills without overflow, and a larger one is clamped to it', async function () {
     const f = await deployFathom();
     const [, alice, bob] = f.wallets;
-    const max = maxSize(LADDER);
-    assert.ok(max * TOP <= 2n ** 64n - 1n);
-    assert.ok((max + 1n) * TOP > 2n ** 64n - 1n, 'MAX_SIZE is the largest size that cannot overflow');
+    const max = MAX_SIZE;
+    assert.ok(max * PRICE_CAP <= 2n ** 64n - 1n);
+    assert.ok(
+      (max + 1n) * PRICE_CAP > 2n ** 64n - 1n,
+      'MAX_SIZE is the largest size that cannot overflow at PRICE_CAP',
+    );
     await f.deposit(alice, 'quote', max * TOP);
     await f.deposit(bob, 'base', max);
     const buy = await f.place(alice, true, 2n ** 64n - 1n, 255); // clamped to MAX_SIZE
@@ -131,6 +137,8 @@ void describe('FathomMarket (mode A)', function () {
 
   void it('settlement reverts on a stale price and on a price outside the ladder', async function () {
     const f = await deployFathom();
+    const [, alice] = f.wallets;
+    await f.place(alice, false, 0n, 0);
     const batch = await f.closeBatch();
     const now = (await f.publicClient.getBlock()).timestamp;
     await f.feed.write.setUpdatedAt([now - MAX_PRICE_AGE - 1n]);
@@ -145,10 +153,84 @@ void describe('FathomMarket (mode A)', function () {
 
   void it('rejects a 7th order on one side, and the other side still has room', async function () {
     const f = await deployFathom();
+    const traders = f.wallets.slice(1, 8);
+    for (let i = 0; i < 6; i++) await f.place(traders[i], true, UNIT, 255);
+    await assert.rejects(f.place(traders[6], true, UNIT, 255), /SideFull/);
+    await f.place(traders[6], false, UNIT, 0);
+  });
+
+  void it('each batch centres its own ladder on the feed when its first order arrives', async function () {
+    const f = await deployFathom();
+    const [, alice, bob] = f.wallets;
+    const first = await f.closeBatch();
+    // Before any order, batchLadder shows the ladder the next order would fix.
+    assert.deepEqual(await f.market.read.batchLadder([first + 1n]), [428n, 2n, 10]);
+    await f.place(alice, false, 0n, 0);
+    const opened = await f.market.read.currentBatch();
+    await f.feed.write.set([455_20_000_000n]); // the price moves, but this batch's ladder stays put
+    assert.deepEqual(await f.market.read.batchLadder([opened]), [428n, 2n, 10]);
+    await f.place(bob, true, 0n, 9);
+    assert.deepEqual(await f.market.read.batchLadder([opened]), [428n, 2n, 10]);
+
+    // The next batch opens at $455.20: nearest tick $456 on index 5, so $446..$464.
+    await f.closeBatch();
+    await f.feed.write.set([455_20_000_000n]);
+    await f.place(alice, false, 0n, 0);
+    const next = await f.market.read.currentBatch();
+    assert.deepEqual(await f.market.read.batchLadder([next]), [446n, 2n, 10]);
+    assert.deepEqual(ladderAt(455_20_000_000n, 2n, 10), { basePrice: 446n, tickSize: 2n, numTicks: 10 });
+    assert.deepEqual((await f.market.read.referenceTick([next])).slice(), [5, 456n]);
+    // A past batch that never had an order has no ladder, and settles as empty.
+    assert.deepEqual(await f.market.read.batchLadder([first]), [0n, 2n, 10]);
+  });
+
+  void it('buys lock at the top of their own batch ladder, and settle at a price far from deploy time', async function () {
+    const f = await deployFathom();
+    const [, alice, bob] = f.wallets;
+    const answer = 1_203_40_000_000n; // $1,203.40: far off the $428..$446 ladder of a $438 feed
+    const ladder = ladderAt(answer, 2n, 10);
+    assert.ok(ladder);
+    const top = maxPrice(ladder);
+    await f.deposit(alice, 'quote', 2n * UNIT * top);
+    await f.deposit(bob, 'base', UNIT);
+    await f.closeBatch();
+    await f.feed.write.set([answer]);
+    const buy = await f.place(alice, true, 5n * UNIT, 9); // the balance pays for 2 units at this ladder's top
+    const sell = await f.place(bob, false, UNIT, 0);
+    const [, , locked] = await f.market.read.orderHandles([buy.id]);
+    assert.equal(await f.decrypt64(locked, f.market.address, alice), 2n * UNIT * top);
+    const batch = await f.closeBatch();
+    await f.feed.write.set([answer]);
+    await f.market.write.settle([batch]);
+    const [, price] = await f.market.read.batchInfo([batch]);
+    assert.equal(price, 1_204n);
+    assert.equal(await f.fillOf(buy.id, alice), UNIT);
+    assert.equal(await f.fillOf(sell.id, bob), UNIT);
+    assert.equal(await f.balanceOf(alice, 'quote'), 2n * UNIT * top - UNIT * 1_204n);
+  });
+
+  void it('if the price leaves a batch ladder, settle reverts and both traders cancel to get their funds back', async function () {
+    const f = await deployFathom();
+    const [, alice, bob] = f.wallets;
+    await f.deposit(alice, 'quote', UNIT * TOP);
+    await f.deposit(bob, 'base', UNIT);
+    const buy = await f.place(alice, true, UNIT, 9);
+    const sell = await f.place(bob, false, UNIT, 0);
+    const batch = await f.closeBatch();
+    await f.feed.write.set([427_00_000_000n]); // below $428
+    await assert.rejects(f.market.write.settle([batch]), /PriceOutsideLadder/);
+    await f.market.write.cancelOrder([buy.id], { account: alice.account });
+    await f.market.write.cancelOrder([sell.id], { account: bob.account });
+    assert.equal(await f.balanceOf(alice, 'quote'), UNIT * TOP);
+    assert.equal(await f.balanceOf(bob, 'base'), UNIT);
+  });
+
+  void it('an order cannot open a ladder on a stale feed', async function () {
+    const f = await deployFathom();
     const [, alice] = f.wallets;
-    for (let i = 0; i < 6; i++) await f.place(alice, true, UNIT, 255);
-    await assert.rejects(f.place(alice, true, UNIT, 255), /SideFull/);
-    await f.place(alice, false, UNIT, 0);
+    const now = (await f.publicClient.getBlock()).timestamp;
+    await f.feed.write.setUpdatedAt([now - MAX_PRICE_AGE - 1n]);
+    await assert.rejects(f.place(alice, false, UNIT, 0), /StalePrice/);
   });
 
   void it('new orders go to the next batch once the window ends', async function () {
@@ -156,7 +238,7 @@ void describe('FathomMarket (mode A)', function () {
     const [, alice] = f.wallets;
     const first = await f.place(alice, false, UNIT, 0);
     const closed = await f.closeBatch();
-    const second = await f.place(alice, false, UNIT, 0);
+    const second = await f.place(alice, false, UNIT, 0); // the same side again, but in a new batch
     assert.equal((await f.market.read.orderInfo([first.id]))[1], closed);
     assert.equal((await f.market.read.orderInfo([second.id]))[1], closed + 1n);
   });
@@ -172,6 +254,9 @@ void describe('FathomMarket (mode A)', function () {
     assert.equal(await f.balanceOf(alice, 'base'), 2n * UNIT);
     await assert.rejects(f.market.write.cancelOrder([sell.id], { account: alice.account }), /AlreadyCancelled/);
 
+    // A cancelled order still counts as the trader's order on that side for this batch.
+    await assert.rejects(f.place(alice, false, UNIT, 0), /OneOrderPerSide/);
+    await f.closeBatch();
     await f.deposit(alice, 'base', UNIT);
     const kept = await f.place(alice, false, UNIT, 0);
     await f.market.write.settle([await f.closeBatch()]);

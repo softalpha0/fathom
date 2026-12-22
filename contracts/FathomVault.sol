@@ -8,8 +8,17 @@ import {Ownable, Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step
 
 /// @title FathomVault
 /// @notice Holds confidential ERC-7984 tokens and keeps an encrypted balance per trader per token.
-/// @dev Owner powers are limited to listing tokens and registering markets. The owner cannot read, lock or move
-/// any balance: no handle is ever allowed to the owner, and only registered markets can call `lock` and `credit`.
+/// @dev Trust model, stated exactly:
+/// - Before `finalize()`, the owner can list tokens and register markets. A registered market can call `lock`
+///   and `credit`, so an owner who registers a contract of their own as a market can read a trader's balance
+///   (through the handle `lock` returns) and move it (test/attacks/08-rogue-market.ts shows this). No balance
+///   handle is ever allowed to the owner directly.
+/// - `finalize()` is one-way. It freezes the token and market lists and renounces ownership, so after it nobody
+///   can list a token or add or remove a market. From then on only the markets registered before it can call
+///   `lock` and `credit`, and no market can be removed, so funds locked in an open order cannot be trapped.
+/// - Each registered market (FathomMarket) only ever locks for `msg.sender` of `placeOrder` and credits the
+///   order's own trader; it has no owner or admin key. Check `finalized()` and `owner()` on chain:
+///   `pnpm verify` does.
 ///
 /// ERC-7984 API used (OpenZeppelin Confidential Contracts 0.5.3,
 /// https://docs.openzeppelin.com/confidential-contracts/api/token and
@@ -28,6 +37,8 @@ contract FathomVault is ZamaBscConfig, Ownable2Step {
     mapping(address market => bool) public isMarket;
     mapping(address trader => mapping(address token => euint64)) private _balances;
     mapping(address trader => address[]) private _auditors;
+    /// @notice True once the token and market lists are frozen and ownership is renounced.
+    bool public finalized;
 
     event TokenAdded(address indexed token);
     event MarketSet(address indexed market, bool allowed);
@@ -35,12 +46,15 @@ contract FathomVault is ZamaBscConfig, Ownable2Step {
     event Withdrawn(address indexed trader, address indexed token);
     event AuditorGranted(address indexed trader, address indexed auditor);
     event AuditorRevoked(address indexed trader, address indexed auditor);
+    event Finalized(address[] tokens);
 
     error UnsupportedToken(address token);
     error NotMarket(address caller);
     error NotAllowed(address caller);
     error TooManyAuditors();
     error InvalidAuditor(address auditor);
+    error SetupFinalized();
+    error UseFinalize();
 
     constructor(address owner_) Ownable(owner_) {}
 
@@ -51,16 +65,33 @@ contract FathomVault is ZamaBscConfig, Ownable2Step {
 
     // ---------------------------------------------------------------- admin
 
-    function addToken(address token) external onlyOwner {
+    modifier beforeFinalize() {
+        require(!finalized, SetupFinalized());
+        _;
+    }
+
+    function addToken(address token) external onlyOwner beforeFinalize {
         if (isToken[token]) return;
         isToken[token] = true;
         _tokens.push(token);
         emit TokenAdded(token);
     }
 
-    function setMarket(address market, bool allowed) external onlyOwner {
+    function setMarket(address market, bool allowed) external onlyOwner beforeFinalize {
         isMarket[market] = allowed;
         emit MarketSet(market, allowed);
+    }
+
+    /// @notice Freezes the token and market lists for good and renounces ownership. One-way.
+    function finalize() external onlyOwner beforeFinalize {
+        finalized = true;
+        emit Finalized(_tokens);
+        _transferOwnership(address(0));
+    }
+
+    /// @dev Ownership only ends through `finalize()`, so the lists are always frozen when nobody owns the vault.
+    function renounceOwnership() public view override onlyOwner {
+        revert UseFinalize();
     }
 
     // ------------------------------------------------------- deposit / withdraw

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { LADDER, deployFathom } from '../helpers/fathom.ts';
-import { MIN_SIZE, matchBatch, maxPrice, type RefOrder } from './matcher.ts';
+import { NUM_TICKS, TICK_SIZE, deployFathom } from '../helpers/fathom.ts';
+import { MIN_SIZE, ladderAt, matchBatch, maxPrice, type RefOrder } from './matcher.ts';
 
 const BATCHES = Number(process.env.REF_BATCHES ?? '10');
 const SEED = Number(process.env.REF_SEED ?? '20261220');
@@ -27,7 +27,7 @@ void describe(`Reference matcher: ${BATCHES} random batches (seed ${SEED})`, fun
     const rand = rng(SEED);
     const int = (n: number) => Math.floor(rand() * n);
     const cap = Number(await f.market.read.MAX_ORDERS_PER_SIDE());
-    const top = maxPrice(LADDER);
+    const top = 520n; // above the top tick of any ladder a $400..$500 feed opens
     const balances = new Map<string, bigint>();
     const credit = (t: string, asset: 'base' | 'quote', x: bigint) =>
       balances.set(`${t}:${asset}`, (balances.get(`${t}:${asset}`) ?? 0n) + x);
@@ -47,14 +47,23 @@ void describe(`Reference matcher: ${BATCHES} random batches (seed ${SEED})`, fun
     for (let n = 0; n < BATCHES; n++) {
       await f.closeBatch(); // every batch starts with its full window ahead
       const batch = await f.market.read.currentBatch();
+      // The batch's ladder is centred on the feed when its first order arrives: a random price in $400..$500.
+      const opening = 400n * 10n ** 8n + BigInt(int(100_000)) * 10n ** 5n;
+      await f.feed.write.set([opening]);
+      const ladder = ladderAt(opening, TICK_SIZE, NUM_TICKS);
+      assert.ok(ladder);
       const sides = [...Array<boolean>(int(cap + 1)).fill(true), ...Array<boolean>(int(cap + 1)).fill(false)].sort(
         () => rand() - 0.5,
       );
+      // One order per trader per side: each side draws from its own shuffle of the traders.
+      const shuffled = () => [...traders].sort(() => rand() - 0.5);
+      const queue = { buy: shuffled(), sell: shuffled() };
       const plan = sides.map((isBuy) => {
-        const wallet = traders[int(traders.length)];
+        const wallet = (isBuy ? queue.buy : queue.sell).pop();
+        assert.ok(wallet);
         const r = rand();
         const size = r < 0.1 ? MIN_SIZE - 1n : r < 0.15 ? 2n ** 64n - 1n : BigInt(1 + int(8)) * UNIT;
-        const tick = r > 0.95 ? 255 : int(LADDER.numTicks);
+        const tick = r > 0.95 ? 255 : int(NUM_TICKS);
         const order: RefOrder = { trader: wallet.account.address, isBuy, size, tick, cancelled: rand() < 0.1 };
         return { wallet, order };
       });
@@ -64,14 +73,19 @@ void describe(`Reference matcher: ${BATCHES} random batches (seed ${SEED})`, fun
       for (let i = 0; i < plan.length; i++)
         if (plan[i].order.cancelled) await f.market.write.cancelOrder([ids[i]], { account: plan[i].wallet.account });
       for (const id of ids) assert.equal((await f.market.read.orderInfo([id]))[1], batch, `order ${id} left its batch`);
+      if (plan.length > 0) {
+        const [basePrice] = await f.market.read.batchLadder([batch]);
+        assert.equal(basePrice, ladder.basePrice, `batch ${n}: ladder`);
+      }
 
       await f.closeBatch();
-      // A random feed price inside the ladder, in feed units (8 decimals), to exercise the rounding.
-      const low = LADDER.basePrice * 10n ** 8n;
-      const answer = low + BigInt(Math.floor(rand() * Number((top * 10n ** 8n - low) / 1000n))) * 1000n;
+      // A random feed price inside the batch's ladder, in feed units (8 decimals), to exercise the rounding.
+      const low = ladder.basePrice * 10n ** 8n;
+      const high = maxPrice(ladder) * 10n ** 8n;
+      const answer = low + BigInt(Math.floor(rand() * Number((high - low) / 1000n))) * 1000n;
       await f.feed.write.set([answer]);
       const expected = matchBatch(
-        LADDER,
+        ladder,
         plan.map((p) => p.order),
         answer,
         balances,

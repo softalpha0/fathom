@@ -10,8 +10,9 @@ import {AggregatorV3Interface} from "./interfaces/AggregatorV3Interface.sol";
 /// @title FathomMarket
 /// @notice One market (base / quote) with sealed batches matched at the public reference price (mode A).
 /// Order size and limit are encrypted. Side, trader and timing are public (MVP).
-/// @dev Prices are whole dollars on a ladder of `numTicks` ticks, `tickSize` apart, starting at `basePrice`
-/// (MVP limitation: whole-dollar ticks, no cents). Base and quote both have 6 decimals on the encrypted side, so
+/// @dev Prices are whole dollars on a ladder of `numTicks` ticks, `tickSize` apart (MVP limitation: whole-dollar
+/// ticks, no cents). Each batch has its own ladder, fixed when its first order arrives: the feed price rounded to
+/// the nearest tick sits at index `numTicks / 2`. `batchLadder` shows a batch's ladder before anyone orders. Base and quote both have 6 decimals on the encrypted side, so
 /// a fill of `f` base units at price `p` costs `f * p` quote units with no division.
 /// This contract has no owner and no admin key. Nobody but the trader (and auditors the trader names in the
 /// vault) is ever allowed on an order's handles.
@@ -25,6 +26,14 @@ contract FathomMarket is ZamaBscConfig {
     /// @dev The testnet BNB/USD feed went up to 3,631 s between updates over 60 rounds read on 20 Dec 2026
     /// (docs/GAS.md), so 1 hour would sometimes block settlement.
     uint256 public constant MAX_PRICE_AGE = 2 hours;
+    /// @dev Highest price any ladder may reach, in whole dollars. It bounds every encrypted product: see maxSize.
+    uint64 public constant PRICE_CAP = 100_000;
+    /// @dev Largest order size. Overflow bound: every encrypted product here is `size * price` with
+    /// size <= MAX_SIZE = floor((2^64 - 1) / PRICE_CAP) and price <= PRICE_CAP (enforced when a ladder is set),
+    /// so the product is at most MAX_SIZE * PRICE_CAP <= 2^64 - 1 and euint64 never wraps. Sums cannot overflow
+    /// either: buy and sell volumes are sums of locked funds, which are vault balances, which are bounded by the
+    /// token's euint64 total supply. With 6 decimals MAX_SIZE is about 184 million base tokens.
+    uint64 public constant MAX_SIZE = type(uint64).max / PRICE_CAP;
 
     struct Order {
         address trader;
@@ -40,6 +49,7 @@ contract FathomMarket is ZamaBscConfig {
     struct Batch {
         bool settled;
         uint64 price;
+        uint64 basePrice; // price of tick 0; 0 until the first order
         uint256[] buys;
         uint256[] sells;
     }
@@ -48,24 +58,19 @@ contract FathomMarket is ZamaBscConfig {
     address public immutable base;
     address public immutable quote;
     AggregatorV3Interface public immutable feed;
-    uint64 public immutable basePrice; // price of tick 0
     uint64 public immutable tickSize;
     uint8 public immutable numTicks;
-    uint64 public immutable maxPrice; // price of the top tick; buys lock funds at this price
-    /// @dev Largest order size. Overflow bound: every encrypted product here is `size * price` with
-    /// size <= maxSize = floor((2^64 - 1) / maxPrice) and price <= maxPrice, so the product is at most
-    /// maxSize * maxPrice <= 2^64 - 1 and euint64 never wraps. Sums cannot overflow either: buy and sell
-    /// volumes are sums of locked funds, which are vault balances, which are bounded by the token's
-    /// euint64 total supply.
-    uint64 public immutable maxSize;
     uint64 public immutable startedAt;
     uint256 private immutable _feedScale;
 
     Order[] private _orders;
     mapping(uint64 batchId => Batch) private _batches;
+    /// @dev One order per address per side per batch, so one address cannot fill a side. Public, like the side.
+    mapping(uint64 batchId => mapping(address trader => mapping(bool isBuy => bool))) public hasOrdered;
 
     event OrderPlaced(uint256 indexed orderId, uint64 indexed batchId, address indexed trader, bool isBuy);
     event OrderCancelled(uint256 indexed orderId, uint64 indexed batchId, address indexed trader);
+    event LadderSet(uint64 indexed batchId, uint64 basePrice, uint64 tickSize, uint8 numTicks);
     event BatchSettled(uint64 indexed batchId, uint64 price, uint256 buys, uint256 sells);
 
     error BadLadder();
@@ -76,26 +81,23 @@ contract FathomMarket is ZamaBscConfig {
     error AlreadyCancelled(uint256 orderId);
     error StalePrice(uint256 updatedAt);
     error PriceOutsideLadder(int256 answer);
+    error OneOrderPerSide(uint64 batchId, bool isBuy);
 
     constructor(
         FathomVault vault_,
         address base_,
         address quote_,
         AggregatorV3Interface feed_,
-        uint64 basePrice_,
         uint64 tickSize_,
         uint8 numTicks_
     ) {
-        require(basePrice_ > 0 && tickSize_ > 0 && numTicks_ >= 2, BadLadder());
+        require(tickSize_ > 0 && numTicks_ >= 2 && uint256(numTicks_) * tickSize_ < PRICE_CAP, BadLadder());
         vault = vault_;
         base = base_;
         quote = quote_;
         feed = feed_;
-        basePrice = basePrice_;
         tickSize = tickSize_;
         numTicks = numTicks_;
-        maxPrice = basePrice_ + uint64(numTicks_ - 1) * tickSize_;
-        maxSize = type(uint64).max / maxPrice;
         startedAt = uint64(block.timestamp);
         _feedScale = 10 ** feed_.decimals();
     }
@@ -103,7 +105,8 @@ contract FathomMarket is ZamaBscConfig {
     // --------------------------------------------------------------- orders
 
     /// @notice Places an order in the current batch. `size` is in base units, `limitTick` is a ladder index.
-    /// The size is clamped to `maxSize`, capped by what the trader's free vault balance can pay for, and set to 0
+    /// The first order of a batch fixes the batch's ladder around the feed price (`batchLadder`).
+    /// The size is clamped to `MAX_SIZE`, capped by what the trader's free vault balance can pay for, and set to 0
     /// below `MIN_SIZE`. None of these reverts, so a failed check reveals nothing.
     function placeOrder(
         bool isBuy,
@@ -115,10 +118,16 @@ contract FathomMarket is ZamaBscConfig {
         Batch storage batch = _batches[batchId];
         uint256[] storage side = isBuy ? batch.buys : batch.sells;
         require(side.length < MAX_ORDERS_PER_SIDE, SideFull(batchId, isBuy));
+        require(!hasOrdered[batchId][msg.sender][isBuy], OneOrderPerSide(batchId, isBuy));
+        hasOrdered[batchId][msg.sender][isBuy] = true;
+        if (batch.basePrice == 0) {
+            batch.basePrice = _centredBase();
+            emit LadderSet(batchId, batch.basePrice, tickSize, numTicks);
+        }
 
         euint64 requested = FHE.fromExternal(size, inputProof);
         euint8 limit_ = FHE.fromExternal(limitTick, inputProof);
-        orderId = _store(isBuy, batchId, requested, limit_);
+        orderId = _store(isBuy, batchId, requested, limit_, _top(batch.basePrice));
         side.push(orderId);
         emit OrderPlaced(orderId, batchId, msg.sender, isBuy);
     }
@@ -143,8 +152,13 @@ contract FathomMarket is ZamaBscConfig {
         Batch storage batch = _batches[batchId];
         require(!batch.settled, BatchAlreadySettled(batchId));
         batch.settled = true;
+        // A batch that never had an order has no ladder and nothing to settle.
+        if (batch.basePrice == 0) {
+            emit BatchSettled(batchId, 0, 0, 0);
+            return;
+        }
 
-        (uint8 priceTick, uint64 price) = referenceTick();
+        (uint8 priceTick, uint64 price) = referenceTick(batchId);
         batch.price = price;
 
         uint256[] memory buys = _active(batch.buys);
@@ -163,17 +177,26 @@ contract FathomMarket is ZamaBscConfig {
         emit BatchSettled(batchId, price, buys.length, sells.length);
     }
 
-    /// @notice The feed price rounded to the nearest tick, and that tick's index. Reverts on a stale price or a
-    /// price outside the ladder; both are public values, so the revert leaks nothing.
-    function referenceTick() public view returns (uint8 tick, uint64 price) {
-        (, int256 answer, , uint256 updatedAt, ) = feed.latestRoundData();
-        require(answer > 0 && block.timestamp - updatedAt <= MAX_PRICE_AGE, StalePrice(updatedAt));
-        uint256 low = uint256(basePrice) * _feedScale;
-        uint256 high = uint256(maxPrice) * _feedScale;
-        require(uint256(answer) >= low && uint256(answer) <= high, PriceOutsideLadder(answer));
+    /// @notice The feed price rounded to the nearest tick of `batchId`'s ladder, and that tick's index. Reverts on
+    /// a stale price or a price outside the ladder; both are public values, so the revert leaks nothing.
+    function referenceTick(uint64 batchId) public view returns (uint8 tick, uint64 price) {
+        uint64 base_ = _batches[batchId].basePrice;
+        int256 answer = _freshAnswer();
+        uint256 low = uint256(base_) * _feedScale;
+        uint256 high = uint256(_top(base_)) * _feedScale;
+        require(base_ > 0 && uint256(answer) >= low && uint256(answer) <= high, PriceOutsideLadder(answer));
         uint256 step = uint256(tickSize) * _feedScale;
         tick = uint8((uint256(answer) - low + step / 2) / step);
-        price = basePrice + uint64(tick) * tickSize;
+        price = base_ + uint64(tick) * tickSize;
+    }
+
+    /// @notice A batch's ladder: tick i is at `basePrice + i * tickSize`, for i in 0..numTicks-1. For the current
+    /// batch before its first order, this is the ladder the next order would fix at the current feed price.
+    /// A past batch with no orders returns a base price of 0.
+    function batchLadder(uint64 batchId) external view returns (uint64 basePrice, uint64 tickSize_, uint8 numTicks_) {
+        basePrice = _batches[batchId].basePrice;
+        if (basePrice == 0 && batchId == currentBatch()) basePrice = _centredBase();
+        return (basePrice, tickSize, numTicks);
     }
 
     // ---------------------------------------------------------------- views
@@ -214,8 +237,35 @@ contract FathomMarket is ZamaBscConfig {
 
     // ------------------------------------------------------------- internal
 
-    function _store(bool isBuy, uint64 batchId, euint64 requested, euint8 limit_) internal returns (uint256 id) {
-        (euint64 locked, euint64 effective) = _lock(isBuy, requested);
+    /// @dev Tick 0 of a ladder centred on the feed: the nearest tick price lands at index numTicks / 2.
+    function _centredBase() internal view returns (uint64) {
+        int256 answer = _freshAnswer();
+        uint256 step = uint256(tickSize) * _feedScale;
+        uint256 centre = ((uint256(answer) + step / 2) / step) * tickSize;
+        uint256 below = uint256(numTicks / 2) * tickSize;
+        require(centre > below && centre - below + uint256(numTicks - 1) * tickSize <= PRICE_CAP, PriceOutsideLadder(answer));
+        return uint64(centre - below);
+    }
+
+    function _freshAnswer() internal view returns (int256 answer) {
+        uint256 updatedAt;
+        (, answer, , updatedAt, ) = feed.latestRoundData();
+        require(answer > 0 && block.timestamp - updatedAt <= MAX_PRICE_AGE, StalePrice(updatedAt));
+    }
+
+    /// @dev Price of a ladder's top tick. Buys lock funds at this price.
+    function _top(uint64 base_) internal view returns (uint64) {
+        return base_ + uint64(numTicks - 1) * tickSize;
+    }
+
+    function _store(
+        bool isBuy,
+        uint64 batchId,
+        euint64 requested,
+        euint8 limit_,
+        uint64 top
+    ) internal returns (uint256 id) {
+        (euint64 locked, euint64 effective) = _lock(isBuy, requested, top);
         id = _orders.length;
         _orders.push(Order(msg.sender, batchId, isBuy, false, effective, limit_, locked, euint64.wrap(0)));
         _own(effective);
@@ -225,15 +275,15 @@ contract FathomMarket is ZamaBscConfig {
 
     /// @dev Clamps the size, then locks funds from the trader's free vault balance. The vault clamps the lock to
     /// the balance, so there is no overdraft and no revert.
-    function _lock(bool isBuy, euint64 requested) internal returns (euint64 locked, euint64 effective) {
-        euint64 size = FHE.select(FHE.le(requested, maxSize), requested, FHE.asEuint64(maxSize));
+    function _lock(bool isBuy, euint64 requested, uint64 top) internal returns (euint64 locked, euint64 effective) {
+        euint64 size = FHE.select(FHE.le(requested, MAX_SIZE), requested, FHE.asEuint64(MAX_SIZE));
         if (isBuy) {
             // The limit is encrypted, so a buy locks enough for the top tick; the rest is refunded at settlement.
-            euint64 wanted = FHE.mul(size, maxPrice);
+            euint64 wanted = FHE.mul(size, top);
             FHE.allowTransient(wanted, address(vault));
             locked = vault.lock(msg.sender, quote, wanted);
             // What the lock pays for at the top tick. Division by a public value is allowed.
-            effective = FHE.div(locked, maxPrice);
+            effective = FHE.div(locked, top);
         } else {
             FHE.allowTransient(size, address(vault));
             locked = vault.lock(msg.sender, base, size);

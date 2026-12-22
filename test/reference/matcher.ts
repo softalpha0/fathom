@@ -25,10 +25,25 @@ export interface RefFill {
   fill: bigint;
 }
 
+export const PRICE_CAP = 100_000n;
+/** Largest order size for any ladder: products size * price stay below 2^64 with price <= PRICE_CAP. */
+export const MAX_SIZE = UINT64_MAX / PRICE_CAP;
 export const maxPrice = (l: Ladder) => l.basePrice + BigInt(l.numTicks - 1) * l.tickSize;
-export const maxSize = (l: Ladder) => UINT64_MAX / maxPrice(l);
 
-/** Feed answer (with `decimals`) rounded to the nearest tick, as `referenceTick()` does. Null if it would revert. */
+/**
+ * The ladder a batch gets when its first order arrives: the feed answer rounded to the nearest tick sits at
+ * index numTicks / 2. Null where the contract would revert (too low, or above PRICE_CAP).
+ */
+export function ladderAt(answer: bigint, tickSize: bigint, numTicks: number, decimals = 8): Ladder | null {
+  const step = tickSize * 10n ** BigInt(decimals);
+  const centre = ((answer + step / 2n) / step) * tickSize;
+  const below = BigInt(Math.floor(numTicks / 2)) * tickSize;
+  if (centre <= below) return null;
+  const l = { basePrice: centre - below, tickSize, numTicks };
+  return maxPrice(l) <= PRICE_CAP ? l : null;
+}
+
+/** Feed answer (with `decimals`) rounded to the nearest tick, as `referenceTick(batchId)` does on that batch's ladder. Null if it would revert. */
 export function referenceTick(l: Ladder, answer: bigint, decimals = 8): { tick: number; price: bigint } | null {
   const scale = 10n ** BigInt(decimals);
   const low = l.basePrice * scale;
@@ -42,7 +57,7 @@ export function referenceTick(l: Ladder, answer: bigint, decimals = 8): { tick: 
 const min = (a: bigint, b: bigint) => (a < b ? a : b);
 
 /**
- * Locks funds for each order in placement order, unlocks cancelled ones, then settles the batch.
+ * `l` is the batch's own ladder (see ladderAt). Locks funds for each order in placement order, unlocks cancelled ones, then settles the batch.
  * `balances` maps `${trader}:${'base'|'quote'}` to free vault balances and is updated in place.
  */
 export function matchBatch(l: Ladder, orders: RefOrder[], answer: bigint, balances: Map<string, bigint>): RefFill[] {
@@ -53,7 +68,7 @@ export function matchBatch(l: Ladder, orders: RefOrder[], answer: bigint, balanc
 
   const placed = orders.map((o) => {
     const k = key(o.trader, o.isBuy ? 'quote' : 'base');
-    const size = min(o.size, maxSize(l));
+    const size = min(o.size, MAX_SIZE);
     const wanted = o.isBuy ? size * top : size;
     const locked = min(wanted, get(k));
     balances.set(k, get(k) - locked);

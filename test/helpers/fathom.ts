@@ -3,8 +3,11 @@ import { network } from 'hardhat';
 import type { Ladder } from '../reference/matcher.ts';
 import { freshBlock } from './clock.ts';
 
-// K = 10 ticks, $2 apart, from $428: the ladder is $428..$446, and a $438 feed sits exactly on tick 5.
-export const LADDER: Ladder = { basePrice: 428n, tickSize: 2n, numTicks: 10 };
+// K = 10 ticks, $2 apart. Each batch centres its ladder on the feed: at $438 the nearest tick lands on index 5,
+// so the batch's ladder is $428..$446.
+export const TICK_SIZE = 2n;
+export const NUM_TICKS = 10;
+export const LADDER: Ladder = { basePrice: 428n, tickSize: TICK_SIZE, numTicks: NUM_TICKS };
 export const FEED_PRICE = 438n; // whole dollars
 export const FEED_ANSWER = FEED_PRICE * 10n ** 8n; // the mock feed reports 8 decimals, like Chainlink
 export const PRICE_TICK = 5;
@@ -17,8 +20,11 @@ type Hex = `0x${string}`;
 
 const OPERATOR_UNTIL = 2 ** 48 - 1; // uint48 max: the vault stays an operator
 
-/** Deploys tokens, vault, mock feed and market on a fresh local chain with the FHE mock. */
-export async function deployFathom() {
+/**
+ * Deploys tokens, vault, mock feed and market on a fresh local chain with the FHE mock. The vault is finalised
+ * (lists frozen, ownership renounced) unless `finalize` is false, so every test runs against the live setup.
+ */
+export async function deployFathom({ finalize = true } = {}) {
   const conn = await network.create();
   const { viem, fhevm } = conn;
   const wallets = await viem.getWalletClients();
@@ -41,13 +47,13 @@ export async function deployFathom() {
     base.address,
     quote.address,
     feed.address,
-    LADDER.basePrice,
-    LADDER.tickSize,
-    LADDER.numTicks,
+    TICK_SIZE,
+    NUM_TICKS,
   ]);
   await vault.write.addToken([base.address]);
   await vault.write.addToken([quote.address]);
   await vault.write.setMarket([market.address, true]);
+  if (finalize) await vault.write.finalize();
 
   const tokens = { base: { erc20: baseErc20, wrapper: base }, quote: { erc20: quoteErc20, wrapper: quote } };
 

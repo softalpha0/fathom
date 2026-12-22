@@ -39,10 +39,14 @@ void describe('Attack 4: ordering more than the balance', function () {
     const f = await deployFathom();
     const [, alice, bob] = f.wallets;
     await f.deposit(alice, 'base', 3n * UNIT);
-    await f.deposit(bob, 'quote', 10n * UNIT * TOP);
+    await f.deposit(bob, 'quote', 20n * UNIT * TOP);
+    // One order per side per batch, so the second sell goes in the next batch while the first is still open.
     const first = await f.place(alice, false, 3n * UNIT, 0);
+    await f.place(bob, true, 10n * UNIT, 255);
+    const batch = await f.closeBatch();
     const second = await f.place(alice, false, 3n * UNIT, 0); // nothing left to lock
     await f.place(bob, true, 10n * UNIT, 255);
+    await f.market.write.settle([batch]);
     await f.market.write.settle([await f.closeBatch()]);
     assert.equal(await f.fillOf(first.id, alice), 3n * UNIT);
     assert.equal(await f.fillOf(second.id, alice), 0n);
