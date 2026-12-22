@@ -58,10 +58,12 @@ The market trades cWBNBMock against Zama's cUSDCMock, both ERC-7984 confidential
 
 Every handle written for a trader is allowed to that trader with `FHE.allow`. Tests in [test/attacks/07-acl.ts](test/attacks/07-acl.ts) check that the counterparty, the deployer and a stranger are denied.
 
+**Auditors** ([test/attacks/10-auditor-withdraw.ts](test/attacks/10-auditor-withdraw.ts)). A trader can grant up to 3 auditors with `grantAuditor`. An auditor can decrypt the trader's balances and fills, not order sizes, limits or locks, and cannot move funds: `withdraw` and `placeOrder` act only on the caller's own balance, `cancelOrder` reverts for anyone but the trader, and `lock` and `credit` are for the market only. `revokeAuditor` stops access to every value written after it. Values the auditor was already allowed stay readable to it, because the FHE access list cannot take back a grant: after a revoke, an auditor can still decrypt the balances and fills from before the revoke.
+
 ## What still leaks
 
 - **Side.** The token an order locks shows whether it is a buy or a sell.
-- **Participation and timing.** That an address deposited, placed an order or withdrew, and when.
+- **Participation and timing.** That an address deposited, placed an order or withdrew, which token it deposited or withdrew, and when.
 - **The settlement price** of each batch, and each batch's ladder.
 - **Wrapper amounts.** Wrapping the underlying ERC-20 into a confidential token, and unwrapping it, happen at the token wrapper, outside Fathom; the underlying amounts there are public.
 - **Wrapper observers.** Zama's confidential wrapper lets its owner add observers who can decrypt every holder's balance and every transfer amount ([Zama docs: Observers](https://docs.zama.org/protocol/tokens/confidential-wrapper)). This applies to cUSDCMock. cWBNBMock is our own test wrapper and has no observer.
