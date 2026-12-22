@@ -1,0 +1,50 @@
+{
+  "chainId": 97,
+  "deployedAt": "2026-12-20T23:19:44.198Z",
+  "deployer": "0x9E684d923a3294F977aE454167c64E97daB83aF2",
+  "contracts": {
+    "FathomVault": "0x71ed61bf5c4d4b604b28f8e87d61480177cd2090",
+    "FathomMarket": "0x1a0ad658b917db27b2f1effd027986e83c51beae"
+  },
+  "market": {
+    "base": "0x373ac6e742e835c66a3eb3114069e7f66e2c751d",
+    "quote": "0xbD875FBC6048461f703691793049Da082CeF9e78",
+    "feed": "0x2514895c72f50D8bd4B4F9b1110F0D6bD2c97526",
+    "feedAnswerAtDeploy": "44906345261",
+    "basePrice": "440",
+    "tickSize": "2",
+    "numTicks": 10
+  },
+  "txs": [
+    {
+      "label": "deploy FathomVault",
+      "hash": "0x83d5d3b9dec4aeee330029a56017c02be7c44696a6f30138e1d8b11f903fa5ac",
+      "gasUsed": "1563389",
+      "block": "149663539"
+    },
+    {
+      "label": "deploy FathomMarket",
+      "hash": "0xc718a50e1124a2c580b1eb413d78ce478d4d904bfb4dcd99d85a67926aecfcee",
+      "gasUsed": "2384164",
+      "block": "149663544"
+    },
+    {
+      "label": "vault.addToken(cWBNBMock)",
+      "hash": "0xf4a526adf3c56e5e3e8caa54f65b79c319aa64f0b460afb9f3d379c761d082e2",
+      "gasUsed": "91749",
+      "block": "149663549"
+    },
+    {
+      "label": "vault.addToken(cUSDCMock)",
+      "hash": "0x44cd2c5c234a155e0296d3d78dc7267f2a887351286eb122822741a6ce759de1",
+      "gasUsed": "74649",
+      "block": "149663554"
+    },
+    {
+      "label": "vault.setMarket(market)",
+      "hash": "0x05b88fa695da84a2b6de5ceb543661a27ec29f37f2b88321697c99b5e725c9e8",
+      "gasUsed": "47839",
+      "block": "149663559"
+    }
+  ]
+}

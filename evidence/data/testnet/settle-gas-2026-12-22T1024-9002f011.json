@@ -1,0 +1,342 @@
+{
+  "chainId": 97,
+  "runAt": "2026-12-22T10:24:17.086Z",
+  "script": "scripts/demo/measure.ts",
+  "contracts": {
+    "FathomVault": "0x6e98f2d4d1861a31745a02e47fcd0a5f2f4d21d9",
+    "FathomMarket": "0x9002f01119670a967a36487e66344b3cacf19d46"
+  },
+  "traders": [
+    {
+      "name": "Alice",
+      "address": "0x9E684d923a3294F977aE454167c64E97daB83aF2"
+    },
+    {
+      "name": "Bob",
+      "address": "0xB5fC593d55dEa616962DC4A8F6510F5fFD39609F"
+    },
+    {
+      "name": "helper 0",
+      "address": "0x42D611591EFADEE7198CB9766F183A2bEDA4D7fE"
+    },
+    {
+      "name": "helper 1",
+      "address": "0x9bAFE86abfB35c810886bec54f887433FF17aC5B"
+    },
+    {
+      "name": "helper 2",
+      "address": "0x14F6Dfb5Fea72D4c840A0C9F19aEf54ee284762e"
+    },
+    {
+      "name": "helper 3",
+      "address": "0x80A11bb6C0B12cb59f28969F36bf37E621CcD6F2"
+    }
+  ],
+  "rows": [
+    {
+      "shape": "3+3",
+      "batch": "2",
+      "ladder": {
+        "basePrice": "432",
+        "tickSize": "2",
+        "numTicks": 10
+      },
+      "price": "442",
+      "settleGas": "2466267",
+      "settleTx": "0x8c4e117eaccb0498ad04c02895b20c67227e35a64d9ae2467e20b826a7b1f151",
+      "fills": [
+        {
+          "orderId": "3",
+          "trader": "Alice",
+          "isBuy": true,
+          "fill": "3000",
+          "reference": "3000"
+        },
+        {
+          "orderId": "4",
+          "trader": "Alice",
+          "isBuy": false,
+          "fill": "2000",
+          "reference": "2000"
+        },
+        {
+          "orderId": "5",
+          "trader": "Bob",
+          "isBuy": true,
+          "fill": "3000",
+          "reference": "3000"
+        },
+        {
+          "orderId": "6",
+          "trader": "Bob",
+          "isBuy": false,
+          "fill": "2000",
+          "reference": "2000"
+        },
+        {
+          "orderId": "7",
+          "trader": "helper 0",
+          "isBuy": true,
+          "fill": "0",
+          "reference": "0"
+        },
+        {
+          "orderId": "8",
+          "trader": "helper 0",
+          "isBuy": false,
+          "fill": "2000",
+          "reference": "2000"
+        }
+      ],
+      "matched": true
+    }
+  ],
+  "txs": [
+    {
+      "label": "Alice: send helper 0 0.006 tBNB for gas",
+      "hash": "0x2940852de66e59dd6cb5f8e35866e55f66160f0bfac3065d0126f163af3a3199",
+      "gasUsed": "21000",
+      "block": "149943614"
+    },
+    {
+      "label": "Alice: send helper 1 0.006 tBNB for gas",
+      "hash": "0xbd73c54a767445fcbbaa75c41cfdd340919662e282b7a3cd6d75bcf795d624e8",
+      "gasUsed": "21000",
+      "block": "149943621"
+    },
+    {
+      "label": "Alice: send helper 2 0.006 tBNB for gas",
+      "hash": "0xcb2eaac2e0c09edcd0465a5a1488bcbb8bbe4e4a3702587c088383ead0c4deaa",
+      "gasUsed": "21000",
+      "block": "149943627"
+    },
+    {
+      "label": "Alice: send helper 3 0.006 tBNB for gas",
+      "hash": "0x522ffd4482eb35d24a1525665f6d86bd67308b4b82cc5de4b9c6c40f6028f9fd",
+      "gasUsed": "21000",
+      "block": "149943633"
+    },
+    {
+      "label": "Alice (3+3): mint cUSDCMock underlying",
+      "hash": "0x1e449f66f6bc8d3b5523c8219d8c80bdeb601b80d0813b3936acf258a331461c",
+      "gasUsed": "52575",
+      "block": "149943641"
+    },
+    {
+      "label": "Alice (3+3): approve wrapper",
+      "hash": "0x1451f458ca6affffbde7df6d20a004ab7050c642354561c899a658549667124f",
+      "gasUsed": "46892",
+      "block": "149943647"
+    },
+    {
+      "label": "Alice (3+3): wrap into cUSDCMock",
+      "hash": "0x74acf84dbfc6d8b9dd54148370b7f347249bfbda9c532209ac3f2d5237b4f9f2",
+      "gasUsed": "349560",
+      "block": "149943660"
+    },
+    {
+      "label": "Alice (3+3): setOperator(vault)",
+      "hash": "0xd03cbe3f7be9557463b3453546ba0364ee4e5d9a305e542a416fc3f3afee6746",
+      "gasUsed": "34110",
+      "block": "149943667"
+    },
+    {
+      "label": "Alice (3+3): deposit cUSDCMock",
+      "hash": "0x8f4d3d954f816b3e426cda284838eb85447970236bfa3a43c3793bf0973bbf26",
+      "gasUsed": "664366",
+      "block": "149943726"
+    },
+    {
+      "label": "Alice (3+3): mint cWBNBMock underlying",
+      "hash": "0xfe4ecd4de03e6f63bb702e45d169663f38edfe935ff7538dbe9cd968fad5a56a",
+      "gasUsed": "51303",
+      "block": "149943740"
+    },
+    {
+      "label": "Alice (3+3): approve wrapper",
+      "hash": "0x35de30f07cf710b9643f6e5ea98a4186c59fae164d3e79cb0a6d5e6cec7b7e57",
+      "gasUsed": "46354",
+      "block": "149943745"
+    },
+    {
+      "label": "Alice (3+3): wrap into cWBNBMock",
+      "hash": "0xf5d2726ff1d33f008461ee90372c456ccaff7e66927cbecd6b9ab530e951b252",
+      "gasUsed": "346942",
+      "block": "149943750"
+    },
+    {
+      "label": "Alice (3+3): setOperator(vault)",
+      "hash": "0x461ec3277ebfe42c3c54762d48cdfea7479573ea6d79783d79123101868a2f7b",
+      "gasUsed": "46217",
+      "block": "149943756"
+    },
+    {
+      "label": "Alice (3+3): deposit cWBNBMock",
+      "hash": "0x58523d84837114ea54bcd66ee3b19e0668665f5795bbdc0b663ff5e037c466cf",
+      "gasUsed": "672273",
+      "block": "149943782"
+    },
+    {
+      "label": "Bob (3+3): mint cUSDCMock underlying",
+      "hash": "0xc88fec693a85fd128ab395439b4cad3b68d99586baff93c91accf7224fae34cc",
+      "gasUsed": "52575",
+      "block": "149943790"
+    },
+    {
+      "label": "Bob (3+3): approve wrapper",
+      "hash": "0x6b535fc3402223f9a13910a56eccec5ba3f7fe9d234250bf7088a0c52cd6f4d2",
+      "gasUsed": "46892",
+      "block": "149943803"
+    },
+    {
+      "label": "Bob (3+3): wrap into cUSDCMock",
+      "hash": "0x32be8949a1450ea01d38f2da472ad41f2119a630fee9c9a398e63491c08c92dc",
+      "gasUsed": "349560",
+      "block": "149943810"
+    },
+    {
+      "label": "Bob (3+3): setOperator(vault)",
+      "hash": "0x045c01318aa4a28224efb554595619b494ebf758d5111236f90859b50257fb85",
+      "gasUsed": "51210",
+      "block": "149943824"
+    },
+    {
+      "label": "Bob (3+3): deposit cUSDCMock",
+      "hash": "0xe4d4a66c64a28579b6f70c845d39fdabe01f30f00a09f6ad04463c0436343f0c",
+      "gasUsed": "664354",
+      "block": "149943858"
+    },
+    {
+      "label": "Bob (3+3): mint cWBNBMock underlying",
+      "hash": "0x2537a17508883ec697a595d7a143b037a290bce81b2a736e5ad3ec9eca8b79dc",
+      "gasUsed": "51303",
+      "block": "149943864"
+    },
+    {
+      "label": "Bob (3+3): approve wrapper",
+      "hash": "0xda5cef1664d6c94f89c5e2f4d5ee20b17fe0604657a716c50cea0a9b053034ba",
+      "gasUsed": "46354",
+      "block": "149943870"
+    },
+    {
+      "label": "Bob (3+3): wrap into cWBNBMock",
+      "hash": "0x08f50d2d01fbc870e36887c1d5fef2a0d715b2839e720b4d58e469436e04373e",
+      "gasUsed": "346942",
+      "block": "149943884"
+    },
+    {
+      "label": "Bob (3+3): setOperator(vault)",
+      "hash": "0xa13671e95ccaf1ff33929c31a40513eed18afd74d74b539dede176aa3aae4092",
+      "gasUsed": "29117",
+      "block": "149943889"
+    },
+    {
+      "label": "Bob (3+3): deposit cWBNBMock",
+      "hash": "0xeda5f6ccaf7d84e4ac6c07fc70cafa1ca871176ac34a6b135281052351910ba2",
+      "gasUsed": "672273",
+      "block": "149943915"
+    },
+    {
+      "label": "helper 0 (3+3): mint cUSDCMock underlying",
+      "hash": "0xaa3f733fe2bbe9e7063ac78a082ae35a6035a868a52ddb82af92c5bc81d6311e",
+      "gasUsed": "52575",
+      "block": "149943921"
+    },
+    {
+      "label": "helper 0 (3+3): approve wrapper",
+      "hash": "0xd413296ac0f749197d088ee288b598853b568dab3647407258d410587a4eba5f",
+      "gasUsed": "46892",
+      "block": "149943927"
+    },
+    {
+      "label": "helper 0 (3+3): wrap into cUSDCMock",
+      "hash": "0xe4ccc92a2f572524c7646b12db82b2db1d2a3d8dd6596d3d3dd592c03c0460b4",
+      "gasUsed": "374961",
+      "block": "149943932"
+    },
+    {
+      "label": "helper 0 (3+3): setOperator(vault)",
+      "hash": "0xe9cb2e6247e6a869589ee166bbf4db9e0a1bdcedc8e32933f0f835a1e3904dbf",
+      "gasUsed": "51210",
+      "block": "149943938"
+    },
+    {
+      "label": "helper 0 (3+3): deposit cUSDCMock",
+      "hash": "0x8b7d144204dcef1667ca4771fe2d5f907f354bef7d72bba8203d0ac64d1d052a",
+      "gasUsed": "688220",
+      "block": "149943972"
+    },
+    {
+      "label": "helper 0 (3+3): mint cWBNBMock underlying",
+      "hash": "0x50504845b9b35baef794b6a0d347460a9aaddfae0fbaf5fa61820efe5c246678",
+      "gasUsed": "51303",
+      "block": "149943978"
+    },
+    {
+      "label": "helper 0 (3+3): approve wrapper",
+      "hash": "0x9b290e7e7bd8eeb20d9c57b0d78253f081bff9ff679b3eb630f75599f61e87e8",
+      "gasUsed": "46354",
+      "block": "149943983"
+    },
+    {
+      "label": "helper 0 (3+3): wrap into cWBNBMock",
+      "hash": "0x7e3191c70ac4fd078cbe9dc2a732c8ceb3054228baded55245095e2e00c3fa6f",
+      "gasUsed": "370799",
+      "block": "149943989"
+    },
+    {
+      "label": "helper 0 (3+3): setOperator(vault)",
+      "hash": "0x5f5fb16d9be5ba04bfa1c5d0c5fda5195ef0c74d198580bd8ee17638ccb7c3cb",
+      "gasUsed": "46217",
+      "block": "149943995"
+    },
+    {
+      "label": "helper 0 (3+3): deposit cWBNBMock",
+      "hash": "0x69e7e116ae32fd453e533ceeac6cde4a8e7d99d2ce161f4dbb0f946ea1a245e9",
+      "gasUsed": "696151",
+      "block": "149944023"
+    },
+    {
+      "label": "3+3: Alice buy",
+      "hash": "0x2894854dfb75bb955bd84d016d3b983ccc1feb86a7f28d47fc3bf343703cc5ac",
+      "gasUsed": "964474",
+      "block": "149944145"
+    },
+    {
+      "label": "3+3: Alice sell",
+      "hash": "0xbee79ca4606a318eaad1f7e132f4427a3dab95291da2d0a2f6e9ed66352492ef",
+      "gasUsed": "891078",
+      "block": "149944158"
+    },
+    {
+      "label": "3+3: Bob buy",
+      "hash": "0x6b6c1de72c494afca0a173e948920efec9025c901e187aee86ebdf54d4f5349b",
+      "gasUsed": "905078",
+      "block": "149944164"
+    },
+    {
+      "label": "3+3: Bob sell",
+      "hash": "0x79a0014c6d48aa4936fd33a3a8c644b60d04b1a463a7bf4e5f2e709a35b2dc90",
+      "gasUsed": "873990",
+      "block": "149944176"
+    },
+    {
+      "label": "3+3: helper 0 buy",
+      "hash": "0xc1a74dd059f420c9784f7730cb3dbde557e775f78103afc0a37827cabc8d5067",
+      "gasUsed": "905054",
+      "block": "149944183"
+    },
+    {
+      "label": "3+3: helper 0 sell",
+      "hash": "0x0632d600f431b5dcb4eb518fa7b604ad379957afb42f5e12ed94794b54d72b49",
+      "gasUsed": "874002",
+      "block": "149944189"
+    },
+    {
+      "label": "settle 3 + 3 (batch 2)",
+      "hash": "0x8c4e117eaccb0498ad04c02895b20c67227e35a64d9ae2467e20b826a7b1f151",
+      "gasUsed": "2466267",
+      "block": "149944518"
+    }
+  ]
+}

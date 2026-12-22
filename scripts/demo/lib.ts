@@ -3,15 +3,17 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 import type { Abi, Address, Hex } from 'viem';
-import { parseEther, parseEventLogs, type TransactionReceipt } from 'viem';
+import { encodePacked, keccak256, parseEther, parseEventLogs, type TransactionReceipt } from 'viem';
 
 import {
   artifact,
   CHAINLINK_BNB_USD,
   connect,
+  connectKey,
   CUSDC_MOCK,
   CWBNB_MOCK,
   DEPLOYMENT_FILE,
+  envKey,
   publicClient,
   USDC_MOCK,
   WBNB_MOCK,
@@ -23,7 +25,7 @@ export interface Contract {
   abi: Abi;
 }
 
-// Ladder: K = 10 ticks, $2 apart, centred on the live feed at deploy time.
+// Ladder shape: K = 10 ticks, $2 apart. Each batch centres its own ladder on the feed at its first order.
 export const NUM_TICKS = 10;
 export const TICK_SIZE = 2n;
 const ONE_DAY = 86_400n;
@@ -40,6 +42,7 @@ export const read = async <T>(c: Contract, functionName: string, args: readonly 
 
 interface MarketEvents {
   OrderPlaced: { orderId: bigint; batchId: bigint };
+  LadderSet: { batchId: bigint; basePrice: bigint };
   BatchSettled: { price: bigint };
 }
 
@@ -86,67 +89,70 @@ export async function feedAnswer(): Promise<bigint> {
   return answer;
 }
 
-/** Deploys a cWBNBMock / cUSDCMock market on `vault`, with its ladder centred on the live feed. */
-async function deployMarket(alice: Party, vault: Address) {
-  const answer = await feedAnswer();
-  const centre = (answer + 50_000_000n) / 100_000_000n; // whole dollars, rounded
-  const basePrice = centre - (TICK_SIZE * BigInt(NUM_TICKS - 1)) / 2n; // ticks run basePrice .. basePrice + 18
+/**
+ * Deploys the vault and the cWBNBMock / cUSDCMock market, lists both tokens, registers the market, then finalises
+ * the vault: the lists freeze and ownership is renounced. Records the deployment.
+ */
+export async function deployFathom(alice: Party) {
+  const vault = await alice.deploy('FathomVault', 'FathomVault.sol', [alice.account.address]);
   const market = await alice.deploy('FathomMarket', 'FathomMarket.sol', [
-    vault,
+    vault.address,
     CWBNB_MOCK,
     CUSDC_MOCK,
     CHAINLINK_BNB_USD,
-    basePrice,
     TICK_SIZE,
     NUM_TICKS,
   ]);
-  console.log(`ladder $${basePrice}..$${basePrice + TICK_SIZE * BigInt(NUM_TICKS - 1)}, feed ${answer} (8 decimals)`);
-  return { market: { address: market.address, abi: marketAbi }, basePrice, answer };
-}
-
-/** Adds a freshly centred market to an existing vault (the ladder is immutable, so a moved feed needs a new one). */
-export async function addMarket(alice: Party, vault: Contract) {
-  const m = await deployMarket(alice, vault.address);
-  await alice.send(vault.address, vault.abi, 'setMarket', [m.market.address, true], 'vault.setMarket(market)');
-  return m;
-}
-
-/** Deploys the vault and the cWBNBMock / cUSDCMock market, registers both, and records the deployment. */
-export async function deployFathom(alice: Party) {
-  const vault = await alice.deploy('FathomVault', 'FathomVault.sol', [alice.account.address]);
-  const { market, basePrice, answer } = await deployMarket(alice, vault.address);
   await alice.send(vault.address, vault.abi, 'addToken', [CWBNB_MOCK], 'vault.addToken(cWBNBMock)');
   await alice.send(vault.address, vault.abi, 'addToken', [CUSDC_MOCK], 'vault.addToken(cUSDCMock)');
   await alice.send(vault.address, vault.abi, 'setMarket', [market.address, true], 'vault.setMarket(market)');
+  await alice.send(vault.address, vault.abi, 'finalize', [], 'vault.finalize() (lists frozen, owner renounced)');
   writeJson(DEPLOYMENT_FILE, {
     chainId: 97,
     deployedAt: new Date().toISOString(),
     deployer: alice.account.address,
     contracts: { FathomVault: vault.address, FathomMarket: market.address },
-    market: {
-      base: CWBNB_MOCK,
-      quote: CUSDC_MOCK,
-      feed: CHAINLINK_BNB_USD,
-      feedAnswerAtDeploy: answer,
-      basePrice,
-      tickSize: TICK_SIZE,
-      numTicks: NUM_TICKS,
-    },
+    finalized: true,
+    market: { base: CWBNB_MOCK, quote: CUSDC_MOCK, feed: CHAINLINK_BNB_USD, tickSize: TICK_SIZE, numTicks: NUM_TICKS },
     txs: [...alice.log],
   });
-  return { vault: { address: vault.address, abi: vaultAbi }, market, basePrice };
+  return { vault: { address: vault.address, abi: vaultAbi }, market: { address: market.address, abi: marketAbi } };
+}
+
+/** A batch's ladder: the fixed one once it has an order, or the one the next order would fix. */
+export async function ladderOf(market: Contract, batch: bigint) {
+  const [basePrice, tickSize, numTicks] = await read<[bigint, bigint, number]>(market, 'batchLadder', [batch]);
+  if (basePrice === 0n) throw new Error(`batch ${batch} has no ladder`);
+  return { basePrice, tickSize, numTicks };
+}
+
+/**
+ * Extra testnet wallets for the 6 + 6 measurement, which needs six different addresses per side. Each key is
+ * derived from DEPLOYER_PRIVATE_KEY and a label, so it is never stored and can be re-derived; it is never printed.
+ * Each wallet is topped up from Alice with a little tBNB for gas.
+ */
+export async function helpers(alice: Party, count: number) {
+  const out: Party[] = [];
+  for (let i = 0; i < count; i++) {
+    const key = keccak256(encodePacked(['bytes32', 'string'], [envKey('DEPLOYER_PRIVATE_KEY'), `fathom-helper-${i}`]));
+    const p = await connectKey(key, { allowEmpty: true });
+    if ((await publicClient.getBalance({ address: p.account.address })) < parseEther('0.003')) {
+      const hash = await alice.walletClient.sendTransaction({ to: p.account.address, value: parseEther('0.006') });
+      await alice.confirm(`Alice: send helper ${i} 0.006 tBNB for gas`, hash);
+    }
+    out.push(p);
+  }
+  return out;
 }
 
 export function loadDeployment() {
   if (!existsSync(DEPLOYMENT_FILE)) throw new Error(`No ${DEPLOYMENT_FILE}: run pnpm deploy:bsctestnet first.`);
   const d = JSON.parse(readFileSync(DEPLOYMENT_FILE, 'utf8')) as {
     contracts: { FathomVault: Address; FathomMarket: Address };
-    market: { basePrice: string };
   };
   return {
     vault: { address: d.contracts.FathomVault, abi: vaultAbi },
     market: { address: d.contracts.FathomMarket, abi: marketAbi },
-    basePrice: BigInt(d.market.basePrice),
   };
 }
 

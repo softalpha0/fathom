@@ -43,14 +43,23 @@ export function readOnlySdk(): ZamaSDK {
 
 /** Loads a testnet key from .env (DEPLOYER_PRIVATE_KEY by default). The key is never printed. */
 export async function connect(envVar = 'DEPLOYER_PRIVATE_KEY', opts: { allowEmpty?: boolean } = {}) {
-  // Wallets export keys with or without the 0x prefix.
+  return connectKey(envKey(envVar), opts);
+}
+
+/** A key from .env, normalised: wallets export keys with or without the 0x prefix. Never printed. */
+export function envKey(envVar: string): Hex {
   const key = `0x${(process.env[envVar] ?? '').trim().replace(/^0x/i, '')}`;
   if (!/^0x[0-9a-fA-F]{64}$/.test(key)) {
     throw new Error(`${envVar} is missing or malformed in .env (see .env.example).`);
   }
+  return key as Hex;
+}
+
+/** Connects a wallet for a key held in memory only. The key is never printed. */
+export async function connectKey(key: Hex, opts: { allowEmpty?: boolean } = {}) {
   const chainId = await publicClient.getChainId();
   if (chainId !== 97) throw new Error(`Refusing to run: RPC is chain ${chainId}, expected BSC testnet (97).`);
-  const account = privateKeyToAccount(key as Hex);
+  const account = privateKeyToAccount(key);
   const balance = await publicClient.getBalance({ address: account.address });
   console.log(`wallet ${account.address}, ${Number(balance) / 1e18} tBNB`);
   if (balance === 0n && !opts.allowEmpty)
