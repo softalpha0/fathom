@@ -20,6 +20,8 @@ pnpm bots --once     # one pass: settle what is closed, answer what is open, the
 
 Scheduled workflows run only from the repository's default branch (`main`).
 
+The **Demo bot** card on the Trade page shows whether it is running: it asks GitHub's public API if the workflow's bot step is in progress, and reads the bot's tBNB from the chain. If GitHub doesn't answer, it says "status unknown", not "offline". An always-on host is proposed in [BOT_PROPOSAL.md](BOT_PROPOSAL.md).
+
 ## Setting up the bot wallet (owner only)
 
 The bot needs its own funded testnet key. The owner creates it locally and adds it to GitHub; it is never committed.

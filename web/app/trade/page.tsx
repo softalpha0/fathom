@@ -4,10 +4,11 @@ import { useEffect, useState } from 'react';
 import { formatEther } from 'viem';
 
 import { BatchPanel, useBatch } from '@/components/Batch';
+import { BotStatus } from '@/components/BotStatus';
 import { Funds } from '@/components/Funds';
 import { MyOrders } from '@/components/MyOrders';
 import { OrderForm } from '@/components/OrderForm';
-import { chain, FAUCET_URL, publicClient, REPO_URL } from '@/lib/config';
+import { chain, FAUCET_URL, publicClient } from '@/lib/config';
 import { useWallet } from '@/lib/wallet';
 
 export default function Trade() {
@@ -16,6 +17,7 @@ export default function Trade() {
   const refresh = () => setRefreshKey((k) => k + 1);
   const batch = useBatch(refreshKey);
   const [tbnb, setTbnb] = useState<bigint>();
+  const [placed, setPlaced] = useState<{ by: string; id: bigint }>();
 
   useEffect(() => {
     if (account) void publicClient.getBalance({ address: account }).then(setTbnb);
@@ -66,14 +68,26 @@ export default function Trade() {
 
       {ready && <Funds refreshKey={refreshKey} onChange={refresh} />}
       <BatchPanel state={batch} onChange={refresh} />
-      {ready && <OrderForm batch={batch.batch} left={batch.left} onPlaced={refresh} />}
-      {ready && <MyOrders refreshKey={refreshKey} onChange={refresh} />}
-
-      <section className="card small muted">
-        The other side of your order may be the demo bot: an ordinary trader with its own wallet and no special rights,
-        which places one small counter-order when someone trades and settles closed batches. It runs on a GitHub Actions
-        schedule and can be late. <a href={`${REPO_URL}/blob/main/docs/BOTS.md`}>How it works</a>.
-      </section>
+      <BotStatus />
+      {ready && (
+        <OrderForm
+          batch={batch.batch}
+          left={batch.left}
+          onPlaced={(id) => {
+            if (id !== undefined) setPlaced({ by: account, id });
+            refresh();
+          }}
+        />
+      )}
+      {ready && (
+        <MyOrders
+          key={account}
+          refreshKey={refreshKey}
+          placed={placed?.by === account ? placed.id : undefined}
+          openBatch={batch.batch?.id}
+          onChange={refresh}
+        />
+      )}
     </main>
   );
 }

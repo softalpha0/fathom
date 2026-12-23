@@ -22,7 +22,46 @@ interface Clear {
 const status = (o: OrderView) =>
   o.cancelled ? 'cancelled' : o.batch.settled ? `settled at $${o.batch.price}` : 'waiting for the batch to settle';
 
-export function MyOrders({ refreshKey, onChange }: { refreshKey: number; onChange: () => void }) {
+/** What the public counts say about a match. Known before decrypting, and to everyone. */
+function OtherSide({ o, closed }: { o: OrderView; closed: boolean }) {
+  if (o.cancelled || o.batch.others > 0) return null;
+  const them = o.isBuy ? 'seller' : 'buyer';
+  return (
+    <div className="status" role="status">
+      {o.batch.settled ? (
+        <>
+          <b>Nobody was on the other side.</b> Batch {o.batchId.toString()} had no {them}, so this order did not fill
+          and the funds it locked are back in your encrypted balance. You can place it again in the open batch.
+        </>
+      ) : closed ? (
+        <>
+          <b>Nobody was on the other side.</b> Batch {o.batchId.toString()} closed with no {them}, so this order will
+          not fill. The funds it locked come back when the batch settles: anyone can press &quot;Settle batch{' '}
+          {o.batchId.toString()}&quot; above.
+        </>
+      ) : (
+        <>
+          <b>Nobody is on the other side yet.</b> If no {them} joins before the batch closes, this order will not fill
+          and its funds come back when the batch settles.
+        </>
+      )}
+    </div>
+  );
+}
+
+export function MyOrders({
+  refreshKey,
+  placed,
+  openBatch,
+  onChange,
+}: {
+  refreshKey: number;
+  /** The order just placed on this page: it becomes the selected one. */
+  placed?: bigint;
+  /** The batch taking orders now: an earlier one has closed. */
+  openBatch?: bigint;
+  onChange: () => void;
+}) {
   const { account, write, sdk } = useWallet();
   const [orders, setOrders] = useState<OrderView[]>();
   const [selected, setSelected] = useState<bigint>();
@@ -33,16 +72,37 @@ export function MyOrders({ refreshKey, onChange }: { refreshKey: number; onChang
   const load = useCallback(async () => {
     if (!account) return;
     const list = await readOrdersOf(account);
+    // The RPC node that answers may be a block behind the one that confirmed the order.
+    if (placed !== undefined && !list.some((x) => x.id === placed)) {
+      const mine = await readOrder(placed).catch(() => undefined);
+      if (mine && mine.trader.toLowerCase() === account.toLowerCase()) list.unshift(mine);
+    }
     setOrders(list);
     setSelected((s) => s ?? list[0]?.id);
-  }, [account]);
+  }, [account, placed]);
+
+  useEffect(() => {
+    if (placed !== undefined) setSelected(placed);
+  }, [placed]);
 
   useEffect(() => {
     void load();
   }, [load, refreshKey]);
 
-  if (!account) return null;
+  // While the selected order waits, keep its batch up to date: someone may join the other side, or settle it.
   const o = orders?.find((x) => x.id === selected);
+  const waiting = o && !o.cancelled && !o.batch.settled ? o.id : undefined;
+  useEffect(() => {
+    if (waiting === undefined) return;
+    const poll = setInterval(() => {
+      void readOrder(waiting)
+        .then((fresh) => setOrders((list) => list?.map((x) => (x.id === fresh.id ? fresh : x))))
+        .catch(() => undefined); // the next poll tries again
+    }, 15_000);
+    return () => clearInterval(poll);
+  }, [waiting]);
+
+  if (!account) return null;
   const c = o && clear[o.id.toString()];
 
   const decrypt = (order: OrderView) =>
@@ -104,6 +164,7 @@ export function MyOrders({ refreshKey, onChange }: { refreshKey: number; onChang
               ))}
             </select>
           </div>
+          {o && <OtherSide o={o} closed={openBatch !== undefined && o.batchId < openBatch} />}
           {o && (
             <div className="grid2" style={{ marginTop: 12 }}>
               <div className="card pub" style={{ margin: 0 }}>
@@ -164,6 +225,13 @@ export function MyOrders({ refreshKey, onChange }: { refreshKey: number; onChang
                   </dl>
                 ) : (
                   <p className="small muted">Hidden until you decrypt. Only this wallet can.</p>
+                )}
+                {c?.fill === 0n && c.size > 0n && o.batch.others > 0 && (
+                  <p className="small muted">
+                    There were orders on the other side, but none matched yours: the batch price was outside
+                    someone&apos;s limit, or earlier orders took the volume. Your funds are back in your encrypted
+                    balance.
+                  </p>
                 )}
                 <div className="row" style={{ marginTop: 8 }}>
                   <button onClick={() => decrypt(o)} disabled={reveal.busy}>

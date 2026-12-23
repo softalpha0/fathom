@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { fmt, MARKET, marketAbi, parseAmount, publicClient, TOKENS } from '@/lib/config';
 import { encryptValues } from '@/lib/fhe';
-import { type BatchView, readBatch } from '@/lib/market';
+import { type BatchView, orderIdOf, readBatch } from '@/lib/market';
 import { useWallet } from '@/lib/wallet';
 
 import { Status } from './Status';
@@ -12,7 +12,16 @@ import { useAction } from './useAction';
 
 const MIN_SIZE = 1000n; // FathomMarket.MIN_SIZE: 0.001 cWBNBMock; below it the order counts as 0
 
-export function OrderForm({ batch, left, onPlaced }: { batch?: BatchView; left: bigint; onPlaced: () => void }) {
+export function OrderForm({
+  batch,
+  left,
+  onPlaced,
+}: {
+  batch?: BatchView;
+  left: bigint;
+  /** Called with the new order's id (undefined if its receipt could not be read again). */
+  onPlaced: (id?: bigint) => void;
+}) {
   const { account, write, sdk } = useWallet();
   const [isBuy, setIsBuy] = useState(true);
   const [size, setSize] = useState('0.1');
@@ -57,9 +66,14 @@ export function OrderForm({ batch, left, onPlaced }: { batch?: BatchView; left: 
         { value: BigInt(index), type: 'euint8' },
       ]);
       step('Sending the order: only ciphertext and a proof leave your browser…');
-      tx('placeOrder', await write(MARKET, marketAbi, 'placeOrder', [isBuy, handles[0], handles[1], inputProof]));
-      onPlaced();
-      return 'Order placed. Open it under "My orders" to compare what the public sees with what you see.';
+      const hash = await write(MARKET, marketAbi, 'placeOrder', [isBuy, handles[0], handles[1], inputProof]);
+      tx('placeOrder', hash);
+      // The order is on chain either way: failing to look up its id must not look like a failed order.
+      const id = await orderIdOf(hash).catch(() => undefined);
+      onPlaced(id);
+      return id === undefined
+        ? 'Order placed. Open it under "My orders" to compare what the public sees with what you see.'
+        : `Order ${id} placed. It is open under "My orders" below: compare what the public sees with what you see.`;
     });
 
   return (

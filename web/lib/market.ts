@@ -1,5 +1,5 @@
 // Public reads of the market: what anyone can see without a key.
-import type { Address, Hex } from 'viem';
+import { type Address, type Hex, isAddressEqual, parseEventLogs } from 'viem';
 
 import { FEED, feedAbi, MARKET, marketAbi, publicClient } from './config';
 
@@ -40,7 +40,8 @@ export interface OrderView {
   isBuy: boolean;
   cancelled: boolean;
   handles: { size: Hex; limit: Hex; locked: Hex; fill: Hex };
-  batch: { settled: boolean; price: bigint };
+  /** `others`: orders on the other side of the batch that are not cancelled. Public, like all counts. */
+  batch: { settled: boolean; price: bigint; others: number };
   ladder?: Ladder;
   placedTx?: Hex;
 }
@@ -102,6 +103,17 @@ export async function unsettledBatches(current: bigint, lookback = 24n) {
   });
 }
 
+/** The id the market gave an order, from the OrderPlaced event of its transaction. */
+export async function orderIdOf(hash: Hex): Promise<bigint | undefined> {
+  const { logs } = await publicClient.getTransactionReceipt({ hash });
+  const [placed] = parseEventLogs({
+    abi: marketAbi,
+    eventName: 'OrderPlaced',
+    logs: logs.filter((l) => isAddressEqual(l.address, MARKET)),
+  });
+  return (placed?.args as { orderId?: bigint } | undefined)?.orderId;
+}
+
 /** The orders a trader placed, newest first, from the last `scan` orders (multicall over orderInfo). */
 export async function readOrdersOf(trader: Address, scan = 300n): Promise<OrderView[]> {
   const count = await read<bigint>('orderCount');
@@ -124,6 +136,10 @@ export async function readOrder(id: bigint, info?: [Address, bigint, boolean, bo
     read<[boolean, bigint, bigint[], bigint[]]>('batchInfo', [batchId]),
     read<[bigint, bigint, number]>('batchLadder', [batchId]).catch(() => undefined),
   ]);
+  const across = [...batchInfo[isBuy ? 3 : 2]];
+  const cancelledAcross = await Promise.all(
+    across.map(async (x) => (await read<[Address, bigint, boolean, boolean]>('orderInfo', [x]))[3]),
+  );
   return {
     id,
     trader,
@@ -131,7 +147,7 @@ export async function readOrder(id: bigint, info?: [Address, bigint, boolean, bo
     isBuy,
     cancelled,
     handles: { size: handles[0], limit: handles[1], locked: handles[2], fill: handles[3] },
-    batch: { settled: batchInfo[0], price: batchInfo[1] },
+    batch: { settled: batchInfo[0], price: batchInfo[1], others: cancelledAcross.filter((x) => !x).length },
     ladder: ladder && toLadder(ladder),
   };
 }
