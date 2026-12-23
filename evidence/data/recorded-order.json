@@ -1,0 +1,67 @@
+{
+  "script": "evidence/recorded-order.ts",
+  "record": "evidence/data/testnet/demo-run-2026-12-22.json",
+  "chainId": 97,
+  "market": "0x9002f01119670a967a36487e66344b3cacf19d46",
+  "batch": "0",
+  "base": "cWBNBMock",
+  "quote": "cUSDCMock",
+  "orders": [
+    {
+      "who": "Alice",
+      "trader": "0x9E684d923a3294F977aE454167c64E97daB83aF2",
+      "id": "0",
+      "tx": "0xfc17f978d1df30ba09f33bae0c17a8fd92f418c3aa3be7ee2893937ddc51aeb2",
+      "block": "149942740",
+      "time": "2026-12-22T10:17:33.000Z",
+      "public": {
+        "side": "buy",
+        "calldataSize": "0xa5407d2a27931782095f9afe0c01c183061281739d0000000000000000610500",
+        "calldataLimit": "0xce16fb8940eb14da9d52d4d8fbe5c5e93ddc6296b90100000000000000610200",
+        "handles": [
+          "0xcf5b20c5eb071d1f0fca44d4fd68013be587b33568ff00000000000000610500",
+          "0xce16fb8940eb14da9d52d4d8fbe5c5e93ddc6296b90100000000000000610200",
+          "0xf3f8a27c2b4b6ddbb36eb0d69687674fb259182ecbff00000000000000610500",
+          "0x9fae0043354d1047ba67b32626f64199bded79a141ff00000000000000610500"
+        ]
+      },
+      "decrypted": {
+        "size": "0.01",
+        "limitPrice": "450",
+        "fill": "0.004",
+        "value": "1.768"
+      }
+    },
+    {
+      "who": "Bob",
+      "trader": "0xB5fC593d55dEa616962DC4A8F6510F5fFD39609F",
+      "id": "1",
+      "tx": "0xbc5ba324108851fa6609215e8774e152f775015b40fb1f59288e9c595ee4a39c",
+      "block": "149942777",
+      "time": "2026-12-22T10:17:49.000Z",
+      "public": {
+        "side": "sell",
+        "calldataSize": "0xde42b4d6ec0539487b71fa73d4805158133767e6840000000000000000610500",
+        "calldataLimit": "0x8ce37c644658f93a140f1442e98cfb70883480386a0100000000000000610200",
+        "handles": [
+          "0xa13efb1cc62b43a318398f670c079cccdcd06210ccff00000000000000610500",
+          "0x8ce37c644658f93a140f1442e98cfb70883480386a0100000000000000610200",
+          "0x05886065f6cb59f43c1988a4b19ce6e57075672ac5ff00000000000000610500",
+          "0xc3b5e42106695b69e150f589a3474a71b65528a827ff00000000000000610500"
+        ]
+      },
+      "decrypted": {
+        "size": "0.004",
+        "limitPrice": "432",
+        "fill": "0.004",
+        "value": "1.768"
+      }
+    }
+  ],
+  "settle": {
+    "tx": "0xc3d1d11a61e34a58b4df43028177bb2193f81c224fadcc263f25317286096913",
+    "block": "149943214",
+    "time": "2026-12-22T10:21:07.000Z",
+    "price": "442"
+  }
+}

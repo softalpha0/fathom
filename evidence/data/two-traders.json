@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T13:04:38.750Z",
+  "generatedAt": "2026-12-23T13:59:57.162Z",
   "script": "evidence/two-traders.ts",
   "public": {
     "label": "Real BSC mainnet transactions (chain 56), read from a public RPC.",
@@ -23,6 +23,24 @@
       "victimGot": "1493264.662433653440341927 同行者",
       "victimLost": "92563.360536581595966308 同行者, $2.56 (WBNB at 442.9227 USDT: PancakeSwap V2 WBNB/USDT reserves, Sync in block 140806243)",
       "botProfit": "0.000757713233415472 WBNB before gas"
+    },
+    "scan": {
+      "record": "evidence/fixtures/sandwiches.json",
+      "venue": "PancakeSwap V2 only",
+      "fromBlock": "140655652",
+      "toBlock": "140847572",
+      "blocks": "191921",
+      "fromTime": "2026-12-21T14:19:00.000Z",
+      "toTime": "2026-12-22T14:19:00.000Z",
+      "hours": "24.00",
+      "cases": 131,
+      "totalLossUsd": "562.31",
+      "averageLossUsd": "4.29",
+      "medianLossUsd": "2.81",
+      "largestLossUsd": "40.78",
+      "thisLossUsd": "2.56",
+      "casesWithLargerLoss": 71,
+      "decodableCases": 6
     }
   },
   "fathom": {

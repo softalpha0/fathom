@@ -273,6 +273,22 @@ td {
   font-size: 28px;
   font-weight: 700;
 }
+.losses {
+  margin: 12px 0;
+}
+.losses b {
+  font-size: 18px;
+}
+.seg {
+  flex-wrap: wrap;
+}
+.step-title {
+  margin-top: 16px;
+}
+.step-nav {
+  display: flex;
+  gap: 8px;
+}
 footer {
   max-width: 980px;
   margin: 24px auto;

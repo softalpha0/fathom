@@ -10,6 +10,8 @@ import { PRIMARY_RPC, rpcFallback } from './rpc';
 
 export const RPC_URL = process.env.NEXT_PUBLIC_BSC_TESTNET_RPC_URL || PRIMARY_RPC;
 export const REPO_URL = process.env.NEXT_PUBLIC_REPO_URL || 'https://github.com/softalpha0/fathom';
+/** The live site, for absolute links in share cards. */
+export const SITE_URL = 'https://fathom-ten-xi.vercel.app/';
 export const EXPLORER = 'https://testnet.bscscan.com';
 export const FAUCET_URL = 'https://www.bnbchain.org/en/testnet-faucet';
 

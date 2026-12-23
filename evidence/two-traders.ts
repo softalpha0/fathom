@@ -54,12 +54,20 @@ const fmt = (v: bigint | string, decimals: number) => {
   return `${s.slice(0, -decimals)}.${s.slice(-decimals)}`.replace(/\.?0+$/, '');
 };
 
-const fixtures = JSON.parse(readFileSync('evidence/fixtures/sandwiches.json', 'utf8')) as { cases: Case[] };
+const fixtures = JSON.parse(readFileSync('evidence/fixtures/sandwiches.json', 'utf8')) as {
+  cases: Case[];
+  casesFound: number;
+  totalLossUsdInScan: string;
+  scanned: { fromBlock: string; toBlock: string; fromTime: string; toTime: string; hours: string };
+};
 const client = createPublicClient({ chain: bsc, transport: fallback(MAINNET_RPCS.map((u) => http(u))) });
 
 // (a) The largest-loss case whose victim's calldata decodes against the PancakeSwap V2 router.
+// Every router case is decoded, to record how many the largest was picked from.
 let pub: Record<string, unknown> | undefined;
-for (const c of [...fixtures.cases].sort((x, y) => Number(y.lossUsd) - Number(x.lossUsd))) {
+let decodableCases = 0;
+const byLoss = [...fixtures.cases].sort((x, y) => Number(y.lossUsd) - Number(x.lossUsd));
+for (const c of byLoss) {
   if (!c.victim.viaPancakeRouter) continue;
   const tx = await client.getTransaction({ hash: c.victim.tx });
   let decoded;
@@ -68,6 +76,8 @@ for (const c of [...fixtures.cases].sort((x, y) => Number(y.lossUsd) - Number(x.
   } catch {
     continue;
   }
+  decodableCases++;
+  if (pub) continue;
   const args = decoded.args as readonly unknown[];
   const exactEth = decoded.functionName.startsWith('swapExactETH');
   const amountIn = exactEth ? tx.value : (args[0] as bigint);
@@ -102,13 +112,26 @@ for (const c of [...fixtures.cases].sort((x, y) => Number(y.lossUsd) - Number(x.
       victimLost: `${fmt(c.loss, outDec)} ${c.victim.tokenOutSymbol}, $${c.lossUsd} (${c.usdSource})`,
       botProfit: `${fmt(c.actorProfitInInputToken, c.victim.tokenInDecimals)} ${c.victim.tokenInSymbol} before gas`,
     },
+    scan: {
+      record: 'evidence/fixtures/sandwiches.json',
+      venue: 'PancakeSwap V2 only',
+      ...fixtures.scanned,
+      cases: fixtures.casesFound,
+      totalLossUsd: fixtures.totalLossUsdInScan,
+      averageLossUsd: (Number(fixtures.totalLossUsdInScan) / fixtures.casesFound).toFixed(2),
+      medianLossUsd: byLoss[(byLoss.length - 1) >> 1].lossUsd,
+      largestLossUsd: byLoss[0].lossUsd,
+      thisLossUsd: c.lossUsd,
+      casesWithLargerLoss: byLoss.filter((x) => Number(x.lossUsd) > Number(c.lossUsd)).length,
+    },
   };
-  break;
 }
 if (!pub) {
   console.log('No case in evidence/fixtures/sandwiches.json has a victim that called the PancakeSwap V2 router.');
   process.exit(1);
 }
+
+pub.scan = { ...(pub.scan as object), decodableCases };
 
 // (b) Fathom: the latest testnet attack run.
 const runs = readdirSync('evidence/data/testnet')

@@ -4,7 +4,16 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Address, Hex } from 'viem';
-import { createPublicClient, http, isAddress, isAddressEqual, toFunctionSelector, zeroAddress } from 'viem';
+import {
+  createPublicClient,
+  http,
+  isAddress,
+  isAddressEqual,
+  parseAbi,
+  parseEventLogs,
+  toFunctionSelector,
+  zeroAddress,
+} from 'viem';
 import { bsc, bscTestnet } from 'viem/chains';
 
 import { decodePlaceOrder, looksLikeHandle, placeOrderAbi } from '../scripts/lib/leaks.ts';
@@ -56,7 +65,8 @@ function* files(dir: string): Generator<string> {
 
 const records = [...files('evidence/data')]
   .map((file) => ({ file, rec: JSON.parse(readFileSync(file, 'utf8')) as EvidenceFile }))
-  .filter(({ rec }) => rec.chainId === 97);
+  // recorded-order.json has its own check below; its transactions are also in the run it was taken from.
+  .filter(({ rec }) => rec.chainId === 97 && Array.isArray(rec.txs));
 
 // Public BSC testnet RPCs, tried in order. One is used only if eth_chainId answers 0x61 (97) and it still serves
 // the oldest recorded receipt: some public RPCs drop old receipts, and then every old transaction would fail.
@@ -219,6 +229,81 @@ for (const { file, rec } of records) {
       fail(`${tx.label}: block ${r.blockNumber}, recorded ${tx.block}`);
     else ok++;
   }
+}
+// The recorded batch shown on the site ("See a real order"): everything on its public side is what the chain says.
+{
+  const file = 'evidence/data/recorded-order.json';
+  const shown = JSON.parse(readFileSync(file, 'utf8')) as {
+    market: Address;
+    batch: string;
+    orders: {
+      id: string;
+      trader: Address;
+      tx: Hex;
+      block: string;
+      time: string;
+      public: { side: string; calldataSize: Hex; calldataLimit: Hex; handles: Hex[] };
+    }[];
+    settle: { tx: Hex; block: string; time: string; price: string };
+  };
+  const abi = parseAbi([
+    'event OrderPlaced(uint256 indexed orderId, uint64 indexed batchId, address indexed trader, bool isBuy)',
+    'event BatchSettled(uint64 indexed batchId, uint64 price, uint256 buys, uint256 sells)',
+    'function orderHandles(uint256 orderId) view returns (bytes32 size, bytes32 limit, bytes32 locked, bytes32 fill)',
+  ]);
+  const at = async (hash: Hex) => {
+    const receipt = await publicClient.getTransactionReceipt({ hash });
+    const { timestamp } = await publicClient.getBlock({ blockNumber: receipt.blockNumber });
+    const logs = receipt.logs.filter((l) => isAddressEqual(l.address, shown.market));
+    return { receipt, logs, time: new Date(Number(timestamp) * 1000).toISOString() };
+  };
+  const checks: [string, boolean][] = [];
+  for (const o of shown.orders) {
+    const { receipt, logs, time } = await at(o.tx);
+    const d = decodePlaceOrder((await publicClient.getTransaction({ hash: o.tx })).input);
+    const placed = parseEventLogs({ abi, logs, eventName: 'OrderPlaced' }).at(0)?.args;
+    const handles = await publicClient.readContract({
+      address: shown.market,
+      abi,
+      functionName: 'orderHandles',
+      args: [BigInt(o.id)],
+    });
+    checks.push(
+      [`order ${o.id}: block and time`, receipt.blockNumber.toString() === o.block && time === o.time],
+      [
+        `order ${o.id}: side, size and limit in the calldata`,
+        (d.isBuy ? 'buy' : 'sell') === o.public.side &&
+          d.size === o.public.calldataSize &&
+          d.limit === o.public.calldataLimit,
+      ],
+      [
+        `order ${o.id}: id, batch and trader in OrderPlaced`,
+        !!placed &&
+          placed.orderId.toString() === o.id &&
+          placed.batchId.toString() === shown.batch &&
+          isAddressEqual(placed.trader, o.trader),
+      ],
+      [`order ${o.id}: the four stored handles`, handles.join() === o.public.handles.join()],
+    );
+  }
+  const { receipt, logs, time } = await at(shown.settle.tx);
+  const settled = parseEventLogs({ abi, logs, eventName: 'BatchSettled' }).at(0)?.args;
+  checks.push(
+    ['settlement: block and time', receipt.blockNumber.toString() === shown.settle.block && time === shown.settle.time],
+    [
+      'settlement: batch, price and order counts in BatchSettled',
+      !!settled &&
+        settled.batchId.toString() === shown.batch &&
+        settled.price.toString() === shown.settle.price &&
+        settled.buys === 1n &&
+        settled.sells === 1n,
+    ],
+  );
+  for (const [what, good] of checks) {
+    if (good) ok++;
+    else fail(`${file}: ${what}`);
+  }
+  console.log(`${file}\n  the batch shown on the site: ${checks.length} checks against the chain`);
 }
 console.log(`\nplaceOrder calldata checked: ${orders} orders, size and limit are ciphertext handles in each`);
 
