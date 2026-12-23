@@ -41,7 +41,7 @@
     "day1:wrap": "node scripts/day1/wrap.ts",
     "day1:measure": "node scripts/day1/measure.ts",
     "day1:simulate": "node scripts/day1/simulate.ts",
-    "test:attacks": "hardhat test test/attacks/03-prober.ts test/attacks/04-overdraft.ts test/attacks/05-double-settle.ts test/attacks/06-cancel-fill-race.ts test/attacks/07-acl.ts",
+    "test:attacks": "hardhat test test/attacks/03-prober.ts test/attacks/04-overdraft.ts test/attacks/05-double-settle.ts test/attacks/06-cancel-fill-race.ts test/attacks/07-acl.ts test/attacks/08-rogue-market.ts test/attacks/09-slot-spam.ts test/attacks/10-auditor-withdraw.ts test/attacks/11-mempool-watcher.ts test/attacks/12-copy-trader.ts",
     "test:reference": "node scripts/run-reference.ts",
     "test:hcu": "hardhat test test/gas/FathomHCU.ts",
     "wallet:trader": "node scripts/new-trader.ts",
@@ -49,7 +49,18 @@
     "verify": "node evidence/verify.ts",
     "demo:run": "node scripts/demo/run.ts",
     "demo:measure": "node scripts/demo/measure.ts",
-    "demo:cancel-open": "node scripts/demo/cancel-open.ts"
+    "demo:cancel-open": "node scripts/demo/cancel-open.ts",
+    "attacks:testnet": "node scripts/attacks/run-testnet.ts",
+    "fixtures:sandwiches": "node evidence/fixtures/fetch-sandwiches.ts",
+    "proof": "node evidence/proof.ts",
+    "proof:record": "node evidence/record-mock.ts",
+    "test:unit": "hardhat test test/FathomMarket.ts test/FathomVault.ts test/day1/FHECounter.ts test/day1/MatchBench.ts test/gas/FathomHCU.ts",
+    "slither": "slither contracts/FathomMarket.sol --fail-high",
+    "two-traders": "node evidence/two-traders.ts",
+    "bots": "node scripts/bots/run.ts",
+    "health": "node scripts/health.ts",
+    "wallet:bot": "node scripts/new-bot-wallet.ts",
+    "web:data": "node scripts/web-data.ts"
   },
   "dependencies": {
     "@fhevm/solidity": "^0.14.9",

@@ -1,0 +1,65 @@
+{
+  "generatedAt": "2026-12-22T13:02:07.472Z",
+  "script": "evidence/two-traders.ts",
+  "public": {
+    "label": "Real BSC mainnet transactions (chain 56), read from a public RPC.",
+    "block": "140827871",
+    "pool": "0xe518025b12f424f825f3b53c8d4a747ccbfc6127",
+    "pair": "$BANANA/WBNB",
+    "victimTx": "https://bscscan.com/tx/0x60fb81d85a843bf0fcd25739789f2fc114d6e4d2f55c01d06e2d1289808bdae0",
+    "frontRunTx": "https://bscscan.com/tx/0x90d0bf9781beff842fd28eabee7f77d9044df3f925609d946cc51853a7ce7caf",
+    "backRunTx": "https://bscscan.com/tx/0xdd1aca078b92d57491dec7d2a9aa7643a72c0dda8f60e2770ecd4eb3dbd4dd75",
+    "observerReadsFromCalldata": {
+      "function": "swapExactTokensForETHSupportingFeeOnTransferTokens",
+      "direction": "$BANANA -> WBNB",
+      "path": ["0x3d4f0513E8a29669B960f9dBcA61861548A9A760", "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c"],
+      "size": "42.737226701213845438 $BANANA",
+      "minimumAccepted": "0 WBNB",
+      "slippageAllowed": "100.00% below the pre-front-run quote",
+      "deadline": "1797940568"
+    },
+    "whatHappened": {
+      "victimWouldHaveGot": "0.00044638841795627 WBNB (constant product, 0.25% fee, reserves before the front-run)",
+      "victimGot": "0.00003384573834594 WBNB",
+      "victimLost": "0.00041254267961033 WBNB, $0.18 (WBNB at 444.6672 USDT: PancakeSwap V2 WBNB/USDT reserves, Sync in block 140827863)",
+      "botProfit": "42.274534613100238383 $BANANA before gas"
+    }
+  },
+  "fathom": {
+    "label": "BSC testnet (chain 97): a different order from the mainnet case, of a different size and token. It is not a replay of it.",
+    "sizeNote": "The testnet order is 1.234567 cWBNBMock, a value picked so that a search for it is unambiguous; it is not scaled from the mainnet victim. What the observer can read does not depend on the size.",
+    "market": "0x9002f01119670a967a36487e66344b3cacf19d46",
+    "batch": "31",
+    "orderTx": "https://testnet.bscscan.com/tx/0x763f5706c14074e755db66426c6f1e9586a1625182074b9b87b9b5c0a5dbf32c",
+    "observerReadsFromCalldata": {
+      "function": "placeOrder(bool isBuy, bytes32 size, bytes32 limit, bytes inputProof)",
+      "direction": "buy (isBuy is public)",
+      "size": "a 32-byte ciphertext handle",
+      "limit": "a 32-byte ciphertext handle",
+      "inputProof": "opaque bytes"
+    },
+    "observerSeesAfterSettlement": [
+      "that the address placed an order in this batch, and its side (OrderPlaced event)",
+      "the batch price: $442 (BatchSettled event)",
+      "that the address deposited and which token (Deposited event; the wrapper shows the wrapped amount)"
+    ],
+    "observerCannotRead": ["the size", "the limit", "the fill", "the balance before or after"],
+    "checkedOnTestnet": [
+      "ok: calldata size and limit are ciphertext handles (0x7b6cf5421891c678…, 0xba3a09d3e87f393c…)",
+      "ok: an input proof of 262 bytes is attached",
+      "ok: size 1234567 and limit 9 appear nowhere in the raw calldata or the 25 logs",
+      "ok: orderHandles returns four ciphertext handles",
+      "ok: control: the same search finds a plain value that is there (Bob's address)",
+      "ok: ground truth, decrypted by Bob: quote balance 77434983 = start 52739322 + deposit 570374275 - cost 545678614",
+      "ok: found the vault's balance mapping at slot 5: its value equals balanceOf(Bob, quote)",
+      "ok: found the market's order array: the slot after the whale's header equals its size handle",
+      "ok: fill, cost, lock, refund and balance after appear nowhere in 18 vault/market logs, the settle transaction, 15 getters or 46 storage words",
+      "ok: seen: Bob took part in the batch (OrderPlaced names him)",
+      "ok: seen: his side (buy)",
+      "ok: seen: the batch price ($442)",
+      "ok: seen: he deposited into the vault, and which token"
+    ],
+    "record": "evidence/data/testnet/attacks-2026-12-22T1241.json",
+    "sandwich": "Nothing to sandwich: the size and limit are not readable before settlement, and every order in a batch fills at one price."
+  }
+}

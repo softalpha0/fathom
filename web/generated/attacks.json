@@ -1,0 +1,18 @@
+{
+  "source": "evidence/data/testnet/attacks-2026-12-22T1241.json",
+  "startedAt": "2026-12-22T12:41:32.597Z",
+  "held": 10,
+  "of": 10,
+  "attacks": [
+    { "number": 3, "name": "Prober places a dust order", "held": true },
+    { "number": 4, "name": "Order larger than the balance", "held": true },
+    { "number": 5, "name": "Settle twice, or before the window closes", "held": true },
+    { "number": 6, "name": "Cancel and fill race", "held": true },
+    { "number": 7, "name": "Decrypt another trader's handles", "held": true },
+    { "number": 8, "name": "Rogue market after finalize", "held": true },
+    { "number": 9, "name": "Slot spam: a second order on one side", "held": true },
+    { "number": 10, "name": "Auditor tries to withdraw", "held": true },
+    { "number": 11, "name": "Mempool watcher reads a pending order", "held": true },
+    { "number": 12, "name": "Copy-trader tracks a whale's fills", "held": true }
+  ]
+}

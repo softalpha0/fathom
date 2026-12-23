@@ -1,23 +1,50 @@
-// Re-checks every recorded testnet transaction against the chain. Needs no key: anyone can run `pnpm verify`.
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+// Re-checks every recorded testnet transaction and the BSC mainnet sandwich fixtures. Needs no key: anyone can run
+// `pnpm verify`.
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Address, Hex } from 'viem';
-import { createPublicClient, http, zeroAddress } from 'viem';
-import { bscTestnet } from 'viem/chains';
+import { createPublicClient, http, isAddress, isAddressEqual, toFunctionSelector, zeroAddress } from 'viem';
+import { bsc, bscTestnet } from 'viem/chains';
+
+import { decodePlaceOrder, looksLikeHandle, placeOrderAbi } from '../scripts/lib/leaks.ts';
+import { MAINNET_RPCS, pickRpc } from './fixtures/rpc.ts';
 
 interface Tx {
   label: string;
   hash: Hex;
   gasUsed: string;
   block: string;
+  /** What the chain must show: success unless recorded otherwise (an attack that must revert). */
+  status?: 'success' | 'reverted';
+}
+/** A recorded eth_call that must revert with a given error, re-run against the chain as it is now. */
+interface Call {
+  label: string;
+  from: Address;
+  to: Address;
+  data: Hex;
+  expectError: string;
 }
 interface EvidenceFile {
   chainId: number;
   contracts?: Record<string, Address>;
   finalized?: boolean;
+  market?: Address | Record<string, unknown>; // an address in attack runs, settings in deployment records
+  attacks?: { number: number; name: string; held: boolean; calls?: Call[] }[];
   txs: Tx[];
 }
+
+// Errors a recorded eth_call may expect, by name. Their selectors are checked against the revert data.
+const ERRORS: Record<string, string> = {
+  OwnableUnauthorizedAccount: 'OwnableUnauthorizedAccount(address)',
+  NotMarket: 'NotMarket(address)',
+  NotTrader: 'NotTrader(uint256)',
+  OneOrderPerSide: 'OneOrderPerSide(uint64,bool)',
+  BatchAlreadySettled: 'BatchAlreadySettled(uint64)',
+  BatchStillOpen: 'BatchStillOpen(uint64)',
+};
+const PLACE_ORDER = toFunctionSelector(placeOrderAbi[0]);
 
 function* files(dir: string): Generator<string> {
   for (const name of readdirSync(dir).sort()) {
@@ -34,15 +61,29 @@ const records = [...files('evidence/data')]
 // Public BSC testnet RPCs, tried in order. One is used only if eth_chainId answers 0x61 (97) and it still serves
 // the oldest recorded receipt: some public RPCs drop old receipts, and then every old transaction would fail.
 // Some networks cannot reach one or another of them. VERIFY_RPC_URL replaces the list.
-const RPCS = [
-  'https://bsc-testnet-rpc.publicnode.com',
-  'https://data-seed-prebsc-1-s1.bnbchain.org:8545',
-  'https://bsc-testnet.public.blastapi.io',
-];
+const RPCS = ['https://bsc-testnet-rpc.publicnode.com', 'https://data-seed-prebsc-1-s1.bnbchain.org:8545'];
 const oldest = records
   .flatMap(({ rec }) => rec.txs)
   .filter((t) => t.block)
   .sort((a, b) => Number(BigInt(a.block) - BigInt(b.block)))[0] as Tx | undefined;
+
+async function rpcFull(
+  url: string,
+  method: string,
+  params: unknown[],
+): Promise<{ result?: unknown; error?: { data?: unknown } }> {
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    return (await res.json()) as { result?: unknown; error?: { data?: unknown } };
+  } catch {
+    return {};
+  }
+}
 
 async function rpc(url: string, method: string, params: unknown[]): Promise<unknown> {
   try {
@@ -92,7 +133,15 @@ const vaultViews = [
   },
 ] as const;
 
+// Every recorded market: a transaction to one of them may be a placeOrder, whose calldata is checked.
+const markets = records.flatMap(({ rec }) =>
+  // Deployment records keep `market` as an object (settings); attack runs keep its address.
+  [rec.contracts?.FathomMarket, rec.market].filter((a): a is Address => typeof a === 'string' && isAddress(a)),
+);
+const isMarket = (a?: Address | null) => !!a && markets.some((m) => isAddressEqual(m, a));
+
 let ok = 0;
+let orders = 0;
 let bad = 0;
 const fail = (msg: string) => {
   bad++;
@@ -129,13 +178,41 @@ for (const { file, rec } of records) {
       } else fail(`${what}: not so on chain`);
     }
   }
+  // Recorded eth_calls (attack 8): each must still revert with the recorded error.
+  for (const a of rec.attacks ?? []) {
+    if (!a.held) fail(`attack ${a.number} (${a.name}) is recorded as not held`);
+    for (const call of a.calls ?? []) {
+      const res = await rpcFull(url, 'eth_call', [{ from: call.from, to: call.to, data: call.data }, 'latest']);
+      const data = typeof res.error?.data === 'string' ? res.error.data : '';
+      const want = ERRORS[call.expectError] ? toFunctionSelector(ERRORS[call.expectError]) : undefined;
+      if (want && data.startsWith(want)) {
+        ok++;
+        console.log(`  ok ${call.label}: reverts with ${call.expectError}`);
+      } else
+        fail(
+          `${call.label}: expected ${call.expectError}, got ${res.error ? data || 'a revert without data' : 'no revert'}`,
+        );
+    }
+  }
   for (const tx of rec.txs) {
     const r = await publicClient.getTransactionReceipt({ hash: tx.hash }).catch(() => undefined);
     if (!r) {
       fail(`${tx.label}: ${tx.hash} not found`);
       continue;
     }
-    if (r.status !== 'success') fail(`${tx.label}: status ${r.status}`);
+    const status = tx.status ?? 'success';
+    // An order sent to a market: size and limit in the calldata must be ciphertext handles (bound to chain 97).
+    if (isMarket(r.to)) {
+      const { input } = await publicClient.getTransaction({ hash: tx.hash });
+      if (input.startsWith(PLACE_ORDER)) {
+        const d = decodePlaceOrder(input);
+        if (looksLikeHandle(d.size, 97) && looksLikeHandle(d.limit, 97)) {
+          ok++;
+          orders++;
+        } else fail(`${tx.label}: placeOrder size or limit is not a ciphertext handle`);
+      }
+    }
+    if (r.status !== status) fail(`${tx.label}: status ${r.status}, recorded ${status}`);
     else if (r.gasUsed.toString() !== tx.gasUsed)
       fail(`${tx.label}: gas ${r.gasUsed} on chain, ${tx.gasUsed} recorded`);
     else if (tx.block && r.blockNumber.toString() !== tx.block)
@@ -143,5 +220,55 @@ for (const { file, rec } of records) {
     else ok++;
   }
 }
-console.log(`\n${ok} checks passed, ${bad} failed`);
+console.log(`\nplaceOrder calldata checked: ${orders} orders, size and limit are ciphertext handles in each`);
+
+// The BSC mainnet sandwich fixtures: every front-run, victim and back-run is on chain 56, in the recorded block,
+// and succeeded. A public mainnet RPC is picked as for testnet: it answers chain 56 and serves the oldest receipt.
+// VERIFY_MAINNET_RPC_URL replaces the list.
+const FIXTURES = 'evidence/fixtures/sandwiches.json';
+const fixtures = JSON.parse(readFileSync(FIXTURES, 'utf8')) as {
+  cases: { block: string; frontRun: { tx: Hex }; victim: { tx: Hex }; backRun: { tx: Hex } }[];
+};
+let mainnetUrl: string | undefined;
+if (fixtures.cases.length) {
+  const oldestCase = [...fixtures.cases].sort((x, y) => Number(BigInt(x.block) - BigInt(y.block)))[0];
+  const mainnetCandidates = process.env.VERIFY_MAINNET_RPC_URL ? [process.env.VERIFY_MAINNET_RPC_URL] : MAINNET_RPCS;
+  try {
+    mainnetUrl = await pickRpc(mainnetCandidates, '0x38', async (u) => {
+      const r = await rpcFull(u, 'eth_getTransactionReceipt', [oldestCase.victim.tx]);
+      if (!r.result) throw new Error(`no receipt for the oldest fixture (block ${oldestCase.block})`);
+      return true;
+    });
+  } catch {
+    mainnetUrl = undefined;
+  }
+}
+console.log(`\n${FIXTURES}${mainnetUrl ? ` (BSC mainnet RPC: ${mainnetUrl})` : ''}`);
+if (fixtures.cases.length && !mainnetUrl)
+  fail('no BSC mainnet RPC serves the fixture receipts; set VERIFY_MAINNET_RPC_URL');
+if (mainnetUrl) {
+  const mainnet = createPublicClient({ chain: bsc, transport: http(mainnetUrl, { retryCount: 5 }) });
+  for (const c of fixtures.cases)
+    for (const [role, hash] of [
+      ['front-run', c.frontRun.tx],
+      ['victim', c.victim.tx],
+      ['back-run', c.backRun.tx],
+    ] as const) {
+      const r = await mainnet.getTransactionReceipt({ hash }).catch(() => undefined);
+      if (!r) fail(`block ${c.block} ${role}: ${hash} not found on BSC mainnet`);
+      else if (r.status !== 'success') fail(`block ${c.block} ${role}: status ${r.status}`);
+      else if (r.blockNumber.toString() !== c.block) fail(`block ${c.block} ${role}: in block ${r.blockNumber}`);
+      else ok++;
+    }
+  console.log(`  ${fixtures.cases.length} sandwich cases, ${fixtures.cases.length * 3} mainnet transactions checked`);
+}
+
+console.log(`${ok} checks passed, ${bad} failed`);
+// pnpm verify --record keeps this run's totals for the README table (pnpm proof).
+if (process.argv.includes('--record'))
+  writeFileSync(
+    'evidence/data/verify-summary.json',
+    JSON.stringify({ at: new Date().toISOString(), rpc: url, passed: ok, failed: bad, placeOrders: orders }, null, 2) +
+      '\n',
+  );
 process.exit(bad === 0 ? 0 : 1);

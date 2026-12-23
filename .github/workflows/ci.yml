@@ -7,6 +7,7 @@ on:
 permissions:
   contents: read
 
+# No secrets and no network beyond installing dependencies: everything runs on the local FHE mock.
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -20,7 +21,67 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm compile
-      - run: pnpm lint
+      - name: Lint and format check
+        run: pnpm lint
       - run: pnpm typecheck
-      # Mock mode only: no keys, no RPC, no secrets.
-      - run: pnpm test
+      - name: Unit tests (vault, market, day 1, HCU)
+        run: pnpm test:unit
+      - name: Attack suite (PRD attacks 3 to 12)
+        run: pnpm test:attacks
+      - name: Reference matcher (100 random batches)
+        run: pnpm test:reference
+      - name: Proof table in sync with evidence/data
+        run: pnpm proof --check
+      - name: Web app data in sync with the deployment record
+        run: pnpm web:data --check
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.24.0
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - name: Production build (the dev-only test wallet must not be in it)
+        run: |
+          pnpm build
+          ! grep -rl fathom-dev-key .next/static
+
+  slither:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.24.0
+          cache: pnpm
+      # The Solidity dependencies (@fhevm, @openzeppelin) come from node_modules.
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - name: Install Slither (pinned)
+        run: pip install slither-analyzer==0.11.3 crytic-compile==0.3.11
+      # solc 0.8.27 from the official build list (binaries.soliditylang.org/linux-amd64/list.json), checked by its
+      # SHA-256 there. solc-select is not used: its release lookup is refused (HTTP 403).
+      - name: Install solc 0.8.27 (pinned by SHA-256)
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/solc-0.8.27" "https://binaries.soliditylang.org/linux-amd64/solc-linux-amd64-v0.8.27+commit.40a35a09"
+          echo "b9977d500c17cba6f0032ca939ef98c4decf6363f19f386d05fb02f708115264  $RUNNER_TEMP/solc-0.8.27" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/solc-0.8.27"
+          "$RUNNER_TEMP/solc-0.8.27" --version
+      # Fails on any high-severity finding not triaged in slither.db.json. Each triaged one is explained in
+      # docs/SLITHER.md; the check stays on. The runner image has another solc on PATH, so the pinned one is passed.
+      - name: Slither
+        run: pnpm slither --solc "$RUNNER_TEMP/solc-0.8.27"

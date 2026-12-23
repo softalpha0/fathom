@@ -8,5 +8,6 @@
     "allowImportingTsExtensions": true,
     "types": ["node"],
     "verbatimModuleSyntax": true
-  }
+  },
+  "exclude": ["web", "node_modules"]
 }
