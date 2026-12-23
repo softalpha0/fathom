@@ -398,9 +398,8 @@ if (mainnetUrl) {
       }
     }),
   );
-  const i = router.findIndex((x) => x.block === shown.block);
-  const c = router[i];
-  const swap = decoded[i];
+  const c = router.find((x) => x.block === shown.block);
+  const swap = c && decoded[router.indexOf(c)];
   const checks: [string, boolean][] = [
     ['every router call in the fixture decodes', decoded.every((d) => !!d)],
     ['number of router cases', router.length === shown.scan.routerCases],
