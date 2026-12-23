@@ -1,18 +1,30 @@
 // Public values only. Addresses and ABIs come from web/generated/fathom.json, which `pnpm web:data` writes from the
 // repo's deployment record; the RPC URL can be overridden with a public NEXT_PUBLIC_ variable.
-import type { Abi, Address } from 'viem';
+import type { Abi, Address, EIP1193Provider } from 'viem';
 import { createPublicClient, http } from 'viem';
 import { bscTestnet } from 'viem/chains';
 
 import fathom from '@/generated/fathom.json';
 
-export const RPC_URL = process.env.NEXT_PUBLIC_BSC_TESTNET_RPC_URL || 'https://data-seed-prebsc-1-s1.bnbchain.org:8545';
+import { PRIMARY_RPC, rpcFallback } from './rpc';
+
+export const RPC_URL = process.env.NEXT_PUBLIC_BSC_TESTNET_RPC_URL || PRIMARY_RPC;
 export const REPO_URL = process.env.NEXT_PUBLIC_REPO_URL || 'https://github.com/softalpha0/fathom';
 export const EXPLORER = 'https://testnet.bscscan.com';
 export const FAUCET_URL = 'https://www.bnbchain.org/en/testnet-faucet';
 
 export const chain = bscTestnet;
-export const publicClient = createPublicClient({ chain, transport: http(RPC_URL, { retryCount: 3 }) });
+const rpc = rpcFallback(RPC_URL);
+/** RPC_URL, then the fallback; the one that answers is kept (lib/rpc.ts). */
+export const transport = http(RPC_URL, { retryCount: 3, timeout: 20_000, fetchFn: rpc.fetchFn });
+export const rpcUrls = rpc.ordered;
+export const publicClient = createPublicClient({ chain, transport });
+/** The same RPCs as an EIP-1193 provider, for the Zama SDK. Its encryption worker sends its reads through it. */
+export const rpcProvider = {
+  request: publicClient.request,
+  on: () => undefined,
+  removeListener: () => undefined,
+} as unknown as EIP1193Provider;
 
 export const VAULT = fathom.vault as Address;
 export const MARKET = fathom.market as Address;

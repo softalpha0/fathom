@@ -4,17 +4,19 @@ import { memoryStorage, ZamaSDK } from '@zama-fhe/sdk';
 import { bscTestnet as zamaBscTestnet } from '@zama-fhe/sdk/chains';
 import { node } from '@zama-fhe/sdk/node';
 import { createConfig } from '@zama-fhe/sdk/viem';
-import type { Abi, Hex } from 'viem';
+import type { Abi, EIP1193Provider, Hex } from 'viem';
 import { createPublicClient, createWalletClient, http } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { bscTestnet } from 'viem/chains';
+
+import { PRIMARY_RPC, rpcFallback } from '../../web/lib/rpc.ts';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 
 // BNB Chain's own endpoint: publicnode refused sends with "txpool is full" on 20 Dec 2026 and drops old receipts.
 // An empty value in .env should fall back too, so this is || and not ??.
 // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-export const RPC_URL = process.env.BSC_TESTNET_RPC_URL || 'https://data-seed-prebsc-1-s1.bnbchain.org:8545';
+export const RPC_URL = process.env.BSC_TESTNET_RPC_URL || PRIMARY_RPC;
 
 // Source: https://docs.zama.org/protocol/addresses/testnet/apps (checked 2026-12-18)
 export const CUSDC_MOCK = '0xbD875FBC6048461f703691793049Da082CeF9e78';
@@ -22,9 +24,22 @@ export const USDC_MOCK = '0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC';
 
 // Waits 1, 2, 4 ... 32 s between tries: about a minute of lost connection does not end a run.
 const transport = http(RPC_URL, { retryCount: 6, retryDelay: 1000, timeout: 60_000 });
-export const publicClient = createPublicClient({ chain: bscTestnet, transport });
+// Reads fall back to a second RPC when this one does not answer (some networks block port 8545). Transactions are
+// sent through RPC_URL only.
+const readTransport = http(RPC_URL, {
+  retryCount: 6,
+  retryDelay: 1000,
+  timeout: 60_000,
+  fetchFn: rpcFallback(RPC_URL, 15_000).fetchFn,
+});
+export const publicClient = createPublicClient({ chain: bscTestnet, transport: readTransport });
 
-const zamaChain = { ...zamaBscTestnet, network: RPC_URL };
+const readProvider = {
+  request: publicClient.request,
+  on: () => undefined,
+  removeListener: () => undefined,
+} as unknown as EIP1193Provider;
+const zamaChain = { ...zamaBscTestnet, network: readProvider };
 
 /** Encryption needs no wallet. The SDK here is read-only. */
 export function readOnlySdk(): ZamaSDK {

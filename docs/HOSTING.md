@@ -29,7 +29,8 @@ Contract addresses and ABIs are not settings: they are in [web/generated/](../we
 
 ## What the browser talks to
 
-- The BSC testnet RPC above, for reads and to send the visitor's own transactions through their wallet.
+- The BSC testnet RPC above, for reads. If it does not answer within 5 seconds (some networks block its port, 8545), the page moves to `https://bsc-testnet-rpc.publicnode.com` and stays there ([web/lib/rpc.ts](../web/lib/rpc.ts)). The Zama SDK's reads go through the same list.
+- The visitor's wallet sends their transactions through the wallet's own RPC, which this site cannot change once BSC testnet is in the wallet. On a network that blocks port 8545, set the wallet's BSC testnet RPC to the publicnode URL above. When the site adds the network to a wallet, it lists the RPC that answered first.
 - Zama's testnet relayer (`https://relayer.testnet.zama.org`, from the SDK's `bscTestnet` preset) and Zama's public key storage, for encryption keys and user decryption. On testnet the relayer needs no API key and allows calls from any origin, so there is no proxy.
 
 ## Running it locally
