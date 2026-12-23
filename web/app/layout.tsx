@@ -1,12 +1,18 @@
 import type { Metadata, Viewport } from 'next';
+import { IBM_Plex_Mono, Inter_Tight } from 'next/font/google';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { WalletProvider } from '@/lib/wallet';
 import { REPO_URL, SITE_URL } from '@/lib/config';
 import { ConnectButton } from '@/components/ConnectButton';
+import { Nav } from '@/components/Nav';
 
 import './globals.css';
+
+// Downloaded when the site is built and served from it, so a visitor's browser never calls Google.
+const sans = Inter_Tight({ subsets: ['latin'], variable: '--font-sans' });
+const mono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-mono' });
 
 const title = 'Fathom: trade on BNB Chain without showing your order';
 const description =
@@ -21,29 +27,41 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image', title, description },
 };
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  colorScheme: 'light',
+  themeColor: '#f5f2ec',
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
         <WalletProvider>
           <header className="top">
-            <Link href="/" className="brand">
-              Fath<span>o</span>m
-            </Link>
-            <nav>
-              <Link href="/trade">Trade</Link>
-              <Link href="/auditor">Auditor</Link>
-              <a href={REPO_URL}>Code</a>
-            </nav>
-            <ConnectButton />
+            <div className="wrap">
+              <Link href="/" className="brand">
+                <svg width="26" height="26" viewBox="0 0 64 64" aria-hidden="true">
+                  <circle cx="32" cy="32" r="26" fill="none" stroke="#14130f" strokeWidth="9" />
+                  <rect x="4" y="27" width="56" height="10" fill="#f0b90b" />
+                </svg>
+                Fathom
+              </Link>
+              <Nav />
+              <ConnectButton />
+            </div>
           </header>
           {children}
           <footer>
-            BSC testnet only (chain 97). Test tokens have no value. Prices come from the Chainlink BNB/USD feed on BSC
-            testnet. Contracts and every number on this site can be checked with <code>pnpm verify</code> in the{' '}
-            <a href={REPO_URL}>repository</a>.
+            <div className="wrap">
+              <p>
+                BSC testnet only (chain 97). Test tokens have no value. Prices come from the Chainlink BNB/USD feed on
+                BSC testnet. Contracts and every number on this site can be checked with <code>pnpm verify</code> in the
+                repository.
+              </p>
+              <a href={REPO_URL}>Repository</a>
+            </div>
           </footer>
         </WalletProvider>
       </body>

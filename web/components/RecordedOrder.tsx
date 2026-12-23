@@ -2,25 +2,38 @@
 
 // "See a real order, no wallet needed": one settled testnet batch, step by step. Everything here is a recording
 // (evidence/data/recorded-order.json, checked against the chain by pnpm verify); nothing is read live.
-import { useState, type ReactNode } from 'react';
+import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
 
 import recorded from '@/generated/recorded-order.json';
-import { REPO_URL, short, txUrl } from '@/lib/config';
+import { REPO_URL, txUrl } from '@/lib/config';
 import { utc } from '@/lib/readable';
+
+import { Cipher } from './Cipher';
+import { Facts } from './Facts';
 
 const [alice, bob] = recorded.orders;
 const { settle, base, quote } = recorded;
 
-const handle = (h: string) => (
-  <span className="mono" title={h}>
-    {short(h)}
-  </span>
-);
+const handle = (h: string) => <Cipher handle={h} />;
 
-const steps = [
+type Rows = readonly (readonly [string, ReactNode])[];
+interface Step {
+  name: string;
+  title: string;
+  owner: string;
+  ownerTitle: string;
+  when?: string;
+  links: { href: string; text: string }[];
+  publicSide: Rows;
+  ownerSide: Rows;
+  note: string;
+}
+const steps: Step[] = [
   {
     name: 'Order',
     title: 'Alice places a buy order',
+    owner: 'Alice',
+    ownerTitle: 'Her own size and limit',
     when: alice.time,
     links: [{ href: txUrl(alice.tx), text: 'Order transaction' }],
     publicSide: [
@@ -38,6 +51,8 @@ const steps = [
   {
     name: 'Match',
     title: 'Bob places a sell order in the same batch',
+    owner: 'Bob',
+    ownerTitle: 'His own size and limit',
     when: bob.time,
     links: [{ href: txUrl(bob.tx), text: 'Order transaction' }],
     publicSide: [
@@ -55,6 +70,8 @@ const steps = [
   {
     name: 'Settle',
     title: 'The batch closes and settles',
+    owner: 'Alice',
+    ownerTitle: 'One price for every order',
     when: settle.time,
     links: [{ href: txUrl(settle.tx), text: 'Settle transaction' }],
     publicSide: [
@@ -72,7 +89,8 @@ const steps = [
   {
     name: 'Fill',
     title: 'Alice decrypts her fill',
-    when: undefined,
+    owner: 'Alice',
+    ownerTitle: 'Her fill, and what it cost',
     links: [
       { href: txUrl(settle.tx), text: 'Settle transaction (writes the fill)' },
       { href: `${REPO_URL}/blob/main/${recorded.record}`, text: 'Recorded values' },
@@ -91,72 +109,80 @@ const steps = [
 
 export function RecordedOrder() {
   const [at, setAt] = useState(0);
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const step = steps[at];
+  const last = steps.length - 1;
+  const onKey = (e: KeyboardEvent) => {
+    const to = { ArrowRight: at === last ? 0 : at + 1, ArrowLeft: at === 0 ? last : at - 1, Home: 0, End: last }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    setAt(to);
+    tabs.current[to]?.focus();
+  };
   return (
-    <section className="card" id="recorded-order">
-      <h2>See a real order, no wallet needed</h2>
-      <p>
-        <span className="tag sim">recorded</span>
-        <span className="small muted">
-          Batch {recorded.batch} on BSC testnet, {utc(settle.time)}. Test tokens, no value. This is a recording, not a
-          live view. Both wallets are our own test wallets, which is why we can show the decrypted side.
-        </span>
-      </p>
-      <div className="seg" role="group" aria-label="Steps">
-        {steps.map((s, i) => (
-          <button key={s.name} className={i === at ? 'on' : ''} aria-pressed={i === at} onClick={() => setAt(i)}>
-            {i + 1}. {s.name}
-          </button>
-        ))}
-      </div>
-      <div aria-live="polite">
-        <h3 className="step-title">{step.title}</h3>
-        <div className="grid2">
-          <div className="card pub">
-            <h3>What the public sees</h3>
-            <dl className="kv">
-              {step.publicSide.map(([k, v]) => (
-                <Row key={String(k)} k={k} v={v} />
-              ))}
-            </dl>
-          </div>
-          <div className="card you">
-            <h3>{at === 1 ? 'What Bob sees' : 'What Alice sees'}</h3>
-            <dl className="kv">
-              {step.ownerSide.map(([k, v]) => (
-                <Row key={String(k)} k={k} v={v} />
-              ))}
-            </dl>
+    <section id="recorded-order">
+      <div className="wrap">
+        <div className="head">
+          <span className="label">Recorded, {utc(settle.time).split(',')[0]}</span>
+          <div>
+            <h2>See a real order, no wallet needed</h2>
+            <p className="muted">
+              Batch {recorded.batch} on BSC testnet, {utc(settle.time)}. Test tokens, no value. This is a recording, not
+              a live view. Both wallets are our own test wallets, which is why we can show the decrypted side.
+            </p>
           </div>
         </div>
-        <p>{step.note}</p>
-        <p className="small">
-          {step.links.map((l, i) => (
-            <span key={l.href}>
-              {i > 0 && ' · '}
-              <a href={l.href}>{l.text}</a>
-            </span>
+        <div className="tabs" role="tablist" aria-label="Steps of the recorded order" onKeyDown={onKey}>
+          {steps.map((s, i) => (
+            <button
+              key={s.name}
+              ref={(el) => {
+                tabs.current[i] = el;
+              }}
+              id={`step-${i}`}
+              role="tab"
+              aria-selected={i === at}
+              aria-controls="step-panel"
+              tabIndex={i === at ? 0 : -1}
+              onClick={() => setAt(i)}
+            >
+              {i + 1}. {s.name}
+            </button>
           ))}
-          {step.when && <span className="muted"> · {utc(step.when)}</span>}
-        </p>
-      </div>
-      <div className="step-nav">
-        <button className="secondary" disabled={at === 0} onClick={() => setAt(at - 1)}>
-          Back
-        </button>
-        <button disabled={at === steps.length - 1} onClick={() => setAt(at + 1)}>
-          Next step
-        </button>
+        </div>
+        <div id="step-panel" role="tabpanel" aria-labelledby={`step-${at}`} aria-live="polite">
+          <div className="two">
+            <div className="public">
+              <span className="label">What the public sees</span>
+              <h3>{step.title}</h3>
+              <Facts rows={step.publicSide} />
+            </div>
+            <div className="owner">
+              <span className="label">What {step.owner} sees</span>
+              <h3>{step.ownerTitle}</h3>
+              <Facts rows={step.ownerSide} />
+            </div>
+          </div>
+          <p className="step-note">{step.note}</p>
+          <p className="small muted">
+            {step.links.map((l, i) => (
+              <span key={l.href}>
+                {i > 0 && ' · '}
+                <a href={l.href}>{l.text}</a>
+              </span>
+            ))}
+            {step.when && ` · ${utc(step.when)}`}
+          </p>
+        </div>
+        <div className="step-nav">
+          <button className="secondary" disabled={at === 0} onClick={() => setAt(at - 1)}>
+            Back
+          </button>
+          <button disabled={at === last} onClick={() => setAt(at + 1)}>
+            Next step
+          </button>
+        </div>
       </div>
     </section>
-  );
-}
-
-function Row({ k, v }: { k: ReactNode; v: ReactNode }) {
-  return (
-    <>
-      <dt>{k}</dt>
-      <dd>{v}</dd>
-    </>
   );
 }
