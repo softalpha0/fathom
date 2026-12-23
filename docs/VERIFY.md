@@ -16,7 +16,7 @@ pnpm verify
 - for every `placeOrder` transaction sent to a recorded market, that the calldata decodes and that `size` and `limit` are 32-byte ciphertext handles carrying chain id 97, never plain numbers (these are counted in the total and listed as `placeOrder calldata checked: N orders`),
 - for a deployment recorded as finalised, that the vault's `finalized()` is true, its `owner()` is the zero address and `isMarket(market)` is true. Nobody can add a market or token after that: with the owner at the zero address, `setMarket` and `addToken` revert permanently with `OwnableUnauthorizedAccount`.
 
-It also re-checks the real BSC mainnet sandwich cases in `evidence/fixtures/sandwiches.json` against BSC mainnet (chain 56): each front-run, victim and back-run transaction exists, succeeded and sits in the recorded block. This is read-only.
+It also re-checks the real BSC mainnet sandwich cases in `evidence/fixtures/sandwiches.json` against BSC mainnet (chain 56): each front-run, victim and back-run transaction exists, succeeded and sits in the recorded block, zero-loss cases included. The scan's summary (case count, total, per-day figures, cases outside the default list) is recomputed from the listed cases. This is read-only.
 
 It prints one line per failure and ends with `N checks passed, 0 failed` (exit code 0, or 1 on any failure).
 
@@ -39,7 +39,8 @@ These send transactions or read mainnet history, so they are not part of `pnpm v
 
 ```sh
 pnpm attacks:testnet       # attacks 3 to 12 on the live market; needs funded keys in .env
-pnpm fixtures:sandwiches   # scans recent BSC mainnet blocks for PancakeSwap V2 sandwiches (read-only)
+pnpm fixtures:sandwiches   # scans recent BSC mainnet blocks for PancakeSwap V2 sandwiches (read-only); the recorded
+                           # scan used HOURS=24, and RESUME=1 continues a scan that was interrupted
 pnpm two-traders           # evidence/data/two-traders.json from the fixtures and the latest attack run
 pnpm proof:record          # runs the mock tests and records the counts for the README
 pnpm proof                 # rewrites the README "Measured" table; pnpm proof --check fails if it is stale

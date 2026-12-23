@@ -9,8 +9,10 @@ export const MAINNET_RPCS = [
   'https://bsc-dataseed1.ninicoin.io',
 ];
 
-/** Public BSC mainnet RPCs that serve eth_getLogs over all addresses (50 blocks a call), checked 2026-12-22. */
-export const MAINNET_LOG_RPCS = ['https://public-bsc-mainnet.fastnode.io', 'https://1rpc.io/bnb'];
+/** Public BSC mainnet RPC that serves eth_getLogs over all addresses for day-old blocks, checked 2026-12-22. */
+// 22 Dec 2026: 1rpc.io now answers "usage limit for your current plan" and fastnode keeps recent blocks only; blockrazor
+// serves day-old logs without a key, 25 blocks a call.
+export const MAINNET_LOG_RPCS = ['https://bsc.blockrazor.xyz'];
 
 export async function rpcCall(url: string, method: string, params: unknown[]): Promise<unknown> {
   try {

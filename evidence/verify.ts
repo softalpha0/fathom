@@ -226,9 +226,26 @@ console.log(`\nplaceOrder calldata checked: ${orders} orders, size and limit are
 // and succeeded. A public mainnet RPC is picked as for testnet: it answers chain 56 and serves the oldest receipt.
 // VERIFY_MAINNET_RPC_URL replaces the list.
 const FIXTURES = 'evidence/fixtures/sandwiches.json';
-const fixtures = JSON.parse(readFileSync(FIXTURES, 'utf8')) as {
-  cases: { block: string; frontRun: { tx: Hex }; victim: { tx: Hex }; backRun: { tx: Hex } }[];
+interface Sandwich {
+  block: string;
+  frontRun: { tx: Hex };
+  victim: { tx: Hex };
+  backRun: { tx: Hex };
+  lossUsd: string;
+  tradedToken?: { onPancakeSwapDefaultList: boolean };
+}
+const fixtureFile = JSON.parse(readFileSync(FIXTURES, 'utf8')) as {
+  casesFound: number;
+  totalLossUsdInScan: string;
+  scanned: { hours?: string };
+  perDay?: { cases: string; lossUsd: string };
+  defaultList?: { casesOffList: number; casesOnList: number };
+  zeroLossCasesFound?: number;
+  cases: Sandwich[];
+  zeroLossCases?: Sandwich[];
 };
+// Zero-loss cases are on chain too: every listed transaction is checked.
+const fixtures = { cases: [...fixtureFile.cases, ...(fixtureFile.zeroLossCases ?? [])] };
 let mainnetUrl: string | undefined;
 if (fixtures.cases.length) {
   const oldestCase = [...fixtures.cases].sort((x, y) => Number(BigInt(x.block) - BigInt(y.block)))[0];
@@ -261,6 +278,43 @@ if (mainnetUrl) {
       else ok++;
     }
   console.log(`  ${fixtures.cases.length} sandwich cases, ${fixtures.cases.length * 3} mainnet transactions checked`);
+}
+// The summary is arithmetic on the listed cases: recompute it.
+{
+  const fx = fixtureFile;
+  const total = fx.cases.reduce((s, x) => s + Number(x.lossUsd), 0);
+  const zero = fx.zeroLossCases ?? [];
+  const sums: [string, boolean][] = [
+    ['casesFound = number of cases', fx.casesFound === fx.cases.length],
+    ['every counted case lost more than $0.00', fx.cases.every((x) => Number(x.lossUsd) > 0)],
+    ['every zero-loss case is at $0.00', zero.every((x) => Number(x.lossUsd) <= 0)],
+    ['zeroLossCasesFound = number of zero-loss cases', (fx.zeroLossCasesFound ?? 0) === zero.length],
+    ['total = sum of the counted cases', Math.abs(Number(fx.totalLossUsdInScan) - total) < 0.01],
+  ];
+  if (fx.perDay && fx.scanned.hours) {
+    const h = Number(fx.scanned.hours);
+    sums.push([
+      'cases per day = cases / hours * 24',
+      Math.abs(Number(fx.perDay.cases) - (fx.cases.length / h) * 24) < 0.06,
+    ]);
+    sums.push([
+      'loss per day = total / hours * 24',
+      Math.abs(Number(fx.perDay.lossUsd) - (Number(fx.totalLossUsdInScan) / h) * 24) < 0.01 * (24 / h) + 0.01,
+    ]);
+  }
+  if (fx.defaultList) {
+    const off = fx.cases.filter((x) => x.tradedToken && !x.tradedToken.onPancakeSwapDefaultList).length;
+    sums.push([
+      'casesOffList = cases with a token off the PancakeSwap default list',
+      fx.defaultList.casesOffList === off,
+    ]);
+    sums.push(['casesOnList + casesOffList = cases', fx.defaultList.casesOnList + off === fx.cases.length]);
+  }
+  for (const [what, good] of sums) {
+    if (good) ok++;
+    else fail(`${FIXTURES}: ${what}`);
+  }
+  console.log(`  summary re-computed: ${sums.length} checks`);
 }
 
 console.log(`${ok} checks passed, ${bad} failed`);

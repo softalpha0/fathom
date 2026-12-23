@@ -103,8 +103,14 @@ const SANDWICHES = 'evidence/fixtures/sandwiches.json';
 const sandwiches = load<{
   casesFound: number;
   totalLossUsdInScan: string;
-  scanned: { fromBlock: string; toBlock: string; blocks: string };
+  scanned: { fromBlock: string; toBlock: string; blocks: string; fromTime: string; toTime: string; hours: string };
+  zeroLossCasesFound: number;
+  defaultList: { casesOffList: number };
 }>(SANDWICHES);
+const sw = sandwiches;
+const utc = (iso: string) => iso.slice(0, 16).replace('T', ' ');
+const scanRange = `${Number(sw.scanned.hours)} hours, ${utc(sw.scanned.fromTime)} to ${utc(sw.scanned.toTime)} UTC, blocks ${sw.scanned.fromBlock} to ${sw.scanned.toBlock}`;
+const offList = sw.defaultList.casesOffList;
 
 // verify: the last recorded run.
 const VERIFY = 'evidence/data/verify-summary.json';
@@ -161,8 +167,13 @@ const rows: [string, string, string][] = [
     ];
   }),
   [
-    'Real sandwiches found on BSC mainnet (our scan)',
-    `**${sandwiches.casesFound}** cases, victims lost **$${sandwiches.totalLossUsdInScan}** in total, in ${n(sandwiches.scanned.blocks)} blocks (${sandwiches.scanned.fromBlock} to ${sandwiches.scanned.toBlock})`,
+    'Real sandwiches on BSC mainnet, PancakeSwap V2 only (our scan)',
+    `**${sw.casesFound}** cases, victims lost **$${sw.totalLossUsdInScan}** in total (${scanRange}); ${offList === sw.casesFound ? 'all ' : `${offList} of `}${sw.casesFound} involved tokens outside PancakeSwap's default list`,
+    link('fixtures/sandwiches.json', SANDWICHES),
+  ],
+  [
+    'Zero-loss cases in the same scan, not counted above',
+    `${sw.zeroLossCasesFound} cases, each under $0.005`,
     link('fixtures/sandwiches.json', SANDWICHES),
   ],
   [
