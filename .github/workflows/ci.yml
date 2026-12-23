@@ -68,7 +68,7 @@ jobs:
         run: docker build -t fathom-bot .
       - name: It holds no .env file and no git history
         run: docker run --rm fathom-bot sh -c 'test ! -e .env && test ! -e .git'
-      - name: It refuses to run without a key, with another wallet's key, and without the Railway settings
+      - name: It refuses to run without a key, or with another wallet's key
         run: |
           refuses() {
             want="$1"; shift

@@ -16,6 +16,12 @@ import { BOT_ADDRESS, BOT_SERVICE, type BotReport, isPolling } from '../../web/l
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const fast = { sleep, stopping: () => false, expiryMs: 600, heldMs: 400, beatMs: 50, settleMs: 60 };
+/** Takes the lock, or fails the test. */
+const take = async (dir: string, name: string) => {
+  const lock = await acquireLock(dir, name, fast);
+  if (!lock) throw new Error('told to stop');
+  return lock;
+};
 const DEPLOYER = '0x9E684d923a3294F977aE454167c64E97daB83aF2';
 const live = (over: Partial<BotReport> = {}): BotReport => ({
   service: BOT_SERVICE,
@@ -46,17 +52,19 @@ const inDir = async (f: (dir: string) => Promise<void>) => {
 void describe('demo bot', function () {
   void it('a second copy waits until the first releases the lock', () =>
     inDir(async (dir) => {
-      const first = await acquireLock(dir, 'old', fast);
-      assert.ok(first?.held());
-      let second: Awaited<ReturnType<typeof acquireLock>>;
-      const waiting = acquireLock(dir, 'new', fast).then((l) => (second = l));
+      const first = await take(dir, 'old');
+      assert.ok(first.held());
+      let taken = false;
+      const waiting = take(dir, 'new').finally(() => {
+        taken = true;
+      });
       await sleep(1_500); // longer than the expiry: a live holder is never pushed out
-      assert.equal(second, undefined);
+      assert.equal(taken, false);
       assert.ok(first.held());
       first.release();
       assert.equal(first.held(), false);
-      await waiting;
-      assert.ok(second?.held());
+      const second = await waiting;
+      assert.ok(second.held());
       second.release();
       assert.equal(existsSync(join(dir, 'bot.lock')), false);
     }));
@@ -65,9 +73,9 @@ void describe('demo bot', function () {
     inDir(async (dir) => {
       writeFileSync(join(dir, 'bot.lock'), 'killed 7');
       const t = Date.now();
-      const lock = await acquireLock(dir, 'new', fast);
+      const lock = await take(dir, 'new');
       assert.ok(Date.now() - t >= fast.expiryMs);
-      assert.ok(lock?.held());
+      assert.ok(lock.held());
       lock.release();
     }));
 
@@ -91,8 +99,7 @@ void describe('demo bot', function () {
 
   void it('a copy whose lock was taken stops sending, and leaves the new lock alone', () =>
     inDir(async (dir) => {
-      const lock = await acquireLock(dir, 'old', fast);
-      assert.ok(lock);
+      const lock = await take(dir, 'old');
       const life = lifecycle();
       const send = life.guard(() => Promise.resolve('sent'), lock.held);
       assert.equal(await send(), 'sent');
@@ -156,7 +163,7 @@ void describe('demo bot', function () {
       stopping: () => false,
       log: () => undefined,
       fetchFn: (u) => {
-        asked.push(new URL(u as string).host);
+        asked.push(new URL(u).host);
         const next = answers.shift();
         return next ? Promise.resolve(next) : Promise.reject(new Error('asked too often'));
       },

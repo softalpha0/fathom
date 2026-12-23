@@ -49,7 +49,7 @@ export async function alwaysOnBot(
   fetchFn: Fetch = fetch,
 ): Promise<{ state: 'up'; instance: string } | { state: 'stopped' } | { state: 'unknown' }> {
   try {
-    const res = await fetchFn(url, { signal: AbortSignal.timeout(15_000), cache: 'no-store' });
+    const res = await fetchFn(url, { signal: AbortSignal.timeout(15_000) });
     // Railway's own answer when nothing is deployed at the address (seen on 23 Dec 2026 on an unused one).
     if (res.status === 404 && res.headers.has('x-railway-fallback')) return { state: 'stopped' };
     const body: unknown = res.ok ? await res.json() : undefined;
@@ -90,14 +90,16 @@ interface WaitOptions {
  * as a run can last.
  */
 export async function waitForOtherBots({ url, instance, sleep, stopping, log, fetchFn, now = Date.now }: WaitOptions) {
-  for (let said = false; !stopping(); await sleep(5_000)) {
+  let said = '';
+  while (!stopping()) {
     const seen = await alwaysOnBot(url, fetchFn);
     if (seen.state === 'up' && seen.instance === instance) break;
     if (!said) log(`waiting for ${url} to show this copy of the bot`);
-    said = true;
+    said = 'public';
+    await sleep(5_000);
   }
   const visibleAt = now();
-  for (let said = ''; !stopping(); await sleep(120_000)) {
+  while (!stopping()) {
     const active = await gitHubRunActive(fetchFn);
     if (active === false) return;
     if (active === undefined && now() - visibleAt > GITHUB_RUN_MAX_MS) return;
@@ -106,5 +108,6 @@ export async function waitForOtherBots({ url, instance, sleep, stopping, log, fe
       : 'GitHub did not say if a run is in progress';
     if (why !== said) log(`waiting: ${why}`);
     said = why;
+    await sleep(120_000);
   }
 }

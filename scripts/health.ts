@@ -104,7 +104,7 @@ await guard('bot wallet', async () => {
 
 await guard('bot', async () => {
   if (BOT_STATUS_URL) {
-    const res = await fetch(BOT_STATUS_URL, { signal: AbortSignal.timeout(20_000), cache: 'no-store' });
+    const res = await fetch(BOT_STATUS_URL, { signal: AbortSignal.timeout(20_000) });
     const r: unknown = res.ok ? await res.json() : undefined;
     if (!isBotReport(r)) {
       line(false, `always-on bot: ${BOT_STATUS_URL} answered ${res.status}`);
