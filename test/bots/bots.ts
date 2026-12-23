@@ -285,8 +285,7 @@ void describe('demo bot', function () {
           log: () => undefined,
           inFlight: nothingPending,
           maxMs,
-          fetchFn: (u, init) =>
-            (u as string).includes('github') ? Promise.reject(new Error('down')) : fetch(u, init),
+          fetchFn: (u, init) => ((u as string).includes('github') ? Promise.reject(new Error('down')) : fetch(u, init)),
         });
         const startsAt = Date.now();
         const name = `confirmation ${confirmMs} ms, appears after ${appearsAfter} ms`;
