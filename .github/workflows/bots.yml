@@ -3,15 +3,9 @@ name: Demo bots
 # The demo bot (scripts/bots/run.ts): an ordinary trader with its own testnet wallet and no special rights. It settles
 # closed batches and places one small counter-order against a visitor's order. Each run loops for 55 minutes.
 #
-# Delays: GitHub can start a scheduled run late when its runners are busy, and can drop one (see docs/BOTS.md).
-# Runs start every 30 minutes; the concurrency group keeps one running and one queued, so a late start is usually
-# covered by the run before it. Scheduled workflows run only from the default branch (main).
-#
-# Backup only once the always-on bot runs on Railway: the bot refuses to start here while that one is up, or may be.
-# The schedule is removed when Railway takes over; the manual button stays.
+# Manual backup only: the always-on bot runs on Railway (docs/BOTS.md). The bot refuses to start here while that one is
+# up, or may be.
 on:
-  schedule:
-    - cron: '7,37 * * * *'
   workflow_dispatch:
 
 permissions:

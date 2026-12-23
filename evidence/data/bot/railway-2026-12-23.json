@@ -1,0 +1,23 @@
+{
+  "source": "https://fathom-bot-production-c8eeb2e3.up.railway.app/status",
+  "commit": "08832f5",
+  "instance": "de775ec34074",
+  "from": "2026-12-23T18:33:53.980Z",
+  "to": "2026-12-23T19:34:04.841Z",
+  "minutes": 60.2,
+  "samples": 116,
+  "missed": 1,
+  "notPolling": 0,
+  "memoryMb": {
+    "average": 405,
+    "max": 406,
+    "peakSinceStart": 407
+  },
+  "averageVcpu": 0.0083,
+  "usdPerMonth": {
+    "memory": 4.05,
+    "processor": 0.17,
+    "total": 4.21,
+    "note": "At $10 per GB and $20 per vCPU a month. Network and volume are not included."
+  }
+}

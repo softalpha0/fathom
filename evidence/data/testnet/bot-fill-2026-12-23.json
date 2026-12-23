@@ -1,0 +1,68 @@
+{
+  "chainId": 97,
+  "market": "0x9002f01119670a967a36487e66344b3cacf19d46",
+  "trader": "0xB5fC593d55dEa616962DC4A8F6510F5fFD39609F",
+  "bot": "0xc70480a285035C5B630561e2945b8F57749c80aC",
+  "botCommit": "08832f5",
+  "batch": "400",
+  "order": "45",
+  "buys": 1,
+  "sells": 1,
+  "price": "454",
+  "size": "50000",
+  "fill": "50000",
+  "counterSeconds": 6,
+  "counterByBot": true,
+  "settledByBot": true,
+  "ok": true,
+  "txs": [
+    {
+      "label": "Bob: mint cUSDCMock underlying",
+      "hash": "0xf6e79c31eca53a0f33b8a5835db043d4d0a0e65a1f0998db78eedfde4a1ddac4",
+      "gasUsed": "52587",
+      "block": "150208608"
+    },
+    {
+      "label": "Bob: approve wrapper",
+      "hash": "0x898169382c4cd35141534994fbc39ed6a4718fb603916b297435621e50590b63",
+      "gasUsed": "46904",
+      "block": "150208612"
+    },
+    {
+      "label": "Bob: wrap into cUSDCMock",
+      "hash": "0xa8cb4a2b407c5762e5bf8d1a781712b9a2ad4b3964720de70c91c73e8e6ad002",
+      "gasUsed": "349572",
+      "block": "150208616"
+    },
+    {
+      "label": "Bob: setOperator(vault)",
+      "hash": "0x96de4670f0ab0a25d1f238c39d9867993743fd2005a4390caaad7f6edf00dc9b",
+      "gasUsed": "34110",
+      "block": "150208628"
+    },
+    {
+      "label": "Bob: deposit cUSDCMock",
+      "hash": "0x53fd43ed03e5d00e0bad03147f32edbf18fee22158bd8ad5708389b4d065f4d9",
+      "gasUsed": "664366",
+      "block": "150208696"
+    },
+    {
+      "label": "Bob: place buy (size, limit encrypted)",
+      "hash": "0xdd2cb39add026ece289ff7383a1b3caa17a5b9b25f67597c60164321153ed4ff",
+      "gasUsed": "964454",
+      "block": "150208738"
+    },
+    {
+      "label": "bot: counter-order",
+      "hash": "0xa72c11212bda766fd6c3264d7212cd002b3754962b0bef511dba6af7a6c31534",
+      "gasUsed": "891102",
+      "block": "150208748"
+    },
+    {
+      "label": "bot: settle batch 400",
+      "hash": "0x0c7fa41516ccd79c8cdeb1de197a0fbba993c15365498d549602e72b365386ff",
+      "gasUsed": "917563",
+      "block": "150209373"
+    }
+  ]
+}

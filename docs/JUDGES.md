@@ -86,6 +86,10 @@ Amounts are in units of 0.000001 token. Alice then placed a buy in batch 1, whic
 | 3 + 3        | $432 to $450 | $442       | 2,466,267      | [`0x8c4e117e…`](https://testnet.bscscan.com/tx/0x8c4e117eaccb0498ad04c02895b20c67227e35a64d9ae2467e20b826a7b1f151) |
 | 6 + 6        | $436 to $454 | $446       | 4,813,805      | [`0x5c5d78cb…`](https://testnet.bscscan.com/tx/0x5c5d78cb29e25314312918ce55c7dedb7813bdce47b48d67be3e32c90dcfb762) |
 
+### The always-on bot fills an order
+
+`node scripts/bots/test-order.ts`, 2026-12-23. Record: [bot-fill-2026-12-23.json](../evidence/data/testnet/bot-fill-2026-12-23.json). Our own second test wallet, not the bot's and not the deployer's, placed one buy of 0.05 cWBNBMock ([`0xdd2cb39a…`](https://testnet.bscscan.com/tx/0xdd2cb39add026ece289ff7383a1b3caa17a5b9b25f67597c60164321153ed4ff)). The bot on Railway placed the counter-order ([`0xa72c1121…`](https://testnet.bscscan.com/tx/0xa72c11212bda766fd6c3264d7212cd002b3754962b0bef511dba6af7a6c31534)), seen 6 seconds later, and settled batch 400 at $454 ([`0x0c7fa415…`](https://testnet.bscscan.com/tx/0x0c7fa41516ccd79c8cdeb1de197a0fbba993c15365498d549602e72b365386ff)). The decrypted fill was the full 0.05.
+
 ## Attacks on BSC testnet
 
 `pnpm attacks:testnet`, 2026-12-22 12:41 UTC, batch 31 (settled at $442). Record: [attacks-2026-12-22T1241.json](../evidence/data/testnet/attacks-2026-12-22T1241.json). **10 of 10 attacks held.** `pnpm verify` re-checks every transaction (including the ones that must revert) and re-runs every recorded `eth_call`.
