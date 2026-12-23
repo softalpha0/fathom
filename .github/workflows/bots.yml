@@ -32,6 +32,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm compile
+      # The site's "Demo bot" card finds this step by the start of its name (web/lib/bot.ts).
       - name: Run the bot for 55 minutes
         run: pnpm bots
         env:
