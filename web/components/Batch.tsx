@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { MARKET, marketAbi } from '@/lib/config';
-import { type BatchView, type Feed, readBatch, readFeed, unsettledBatches } from '@/lib/market';
+import { type BatchView, type Feed, type Ladder, readBatch, readFeed, unsettledBatches } from '@/lib/market';
 import { useWallet } from '@/lib/wallet';
 
 import { Status } from './Status';
@@ -45,11 +45,24 @@ export function useBatch(refreshKey: number) {
   return { batch, feed, unsettled, left: left < 0n ? 0n : left, reload: load };
 }
 
+/** The tick the batch would settle at now: the feed price rounded like FathomMarket.referenceTick. */
+function feedTick({ basePrice, tickSize, numTicks }: Ladder, answer: bigint): number | undefined {
+  const [low, step] = [basePrice * 10n ** 8n, tickSize * 10n ** 8n];
+  if (answer < low || answer > low + BigInt(numTicks - 1) * step) return undefined;
+  return Number((answer - low + step / 2n) / step);
+}
+
 export function BatchPanel({ state, onChange }: { state: ReturnType<typeof useBatch>; onChange: () => void }) {
   const { account, write } = useWallet();
   const act = useAction();
   const { batch, feed, unsettled, left } = state;
-  if (!batch) return <section className="card">Loading the market…</section>;
+  if (!batch)
+    return (
+      <section>
+        <span className="label">Batch</span>
+        <p className="muted">Loading the market…</p>
+      </section>
+    );
 
   const settle = (id: bigint) =>
     act.run(async (step, tx) => {
@@ -61,53 +74,70 @@ export function BatchPanel({ state, onChange }: { state: ReturnType<typeof useBa
     });
 
   const feedAge = feed ? Number(BigInt(Math.floor(Date.now() / 1000)) - feed.updatedAt) : 0;
-  const mm = Number(left) / 60;
+  const at = batch.ladder && feed ? feedTick(batch.ladder, feed.answer) : undefined;
   return (
-    <section className="card">
-      <h2>Batch {batch.id.toString()}</h2>
-      <p>
-        <span className="big">
-          {Math.floor(mm)}:{String(Number(left) % 60).padStart(2, '0')}
-        </span>{' '}
-        <span className="muted">until this batch closes (every 5 minutes)</span>
-      </p>
-      <dl className="kv">
-        <dt>Orders so far</dt>
-        <dd>
+    <>
+      <section>
+        <h2 className="label">Batch {batch.id.toString()} closes in</h2>
+        <p className="clock" role="timer">
+          {Math.floor(Number(left) / 60)}:{String(Number(left) % 60).padStart(2, '0')}
+        </p>
+        <p className="small muted">
           {batch.buys.length} buy, {batch.sells.length} sell (of 6 per side). Sizes and limits are encrypted; the count
-          is all anyone sees.
-        </dd>
-        <dt>BNB price</dt>
-        <dd>
-          {feed ? `$${(Number(feed.answer) / 1e8).toFixed(2)}` : '…'}{' '}
-          <span className="tag">Chainlink BNB/USD, BSC testnet</span>
-          {feed && <span className="small muted">updated {Math.round(feedAge / 60)} min ago</span>}
-        </dd>
-        <dt>Price ladder</dt>
-        <dd>
-          {batch.ladder
-            ? `$${batch.ladder.prices[0]} to $${batch.ladder.prices.at(-1)}, in $${batch.ladder.tickSize} steps`
-            : (batch.ladderError ?? '…')}
-        </dd>
-      </dl>
-      <p className="small muted">
-        When the batch closes, everyone who can trade trades at the same price: the feed price rounded to the ladder.
-        Buys at or above it and sells at or below it fill, the smaller side in full, the larger side in order of
-        arrival.
-      </p>
-      <h3 style={{ marginTop: 12 }}>Closed batches waiting to settle</h3>
-      {unsettled.length === 0 ? (
-        <p className="small muted">None. The demo bot settles closed batches when it is running; anyone can.</p>
-      ) : (
-        <div className="row">
-          {unsettled.map((id) => (
-            <button key={id.toString()} onClick={() => settle(id)} disabled={!account || act.busy}>
-              Settle batch {id.toString()}
-            </button>
-          ))}
-        </div>
-      )}
-      <Status s={act} />
-    </section>
+          is all anyone sees. A batch closes every 5 minutes.
+        </p>
+      </section>
+      <section className="d-ladder">
+        <h3 className="label">Price ladder</h3>
+        {batch.ladder ? (
+          <ol className="ladder">
+            {batch.ladder.prices
+              .map((p, i) => (
+                <li key={i} className={i === at ? 'on' : undefined}>
+                  ${p.toString()}
+                  {i === at && <span>feed price</span>}
+                </li>
+              ))
+              .reverse()}
+          </ol>
+        ) : (
+          <p className="status err">{batch.ladderError ?? '…'}</p>
+        )}
+        <p className="small muted">
+          Chainlink BNB/USD, BSC testnet: <b>{feed ? `$${(Number(feed.answer) / 1e8).toFixed(2)}` : '…'}</b>
+          {feed && `, updated ${Math.round(feedAge / 60)} min ago`}.
+          {batch.ladder && feed && at === undefined && ' That is outside this ladder: a batch settles only inside it.'}
+        </p>
+        <details className="more small muted">
+          <summary>How the price is set</summary>
+          <p>
+            When the batch closes, everyone who can trade trades at the same price: the feed price rounded to the
+            ladder. Buys at or above it and sells at or below it fill, the smaller side in full, the larger side in
+            order of arrival.
+          </p>
+        </details>
+      </section>
+      <section>
+        <h3 className="label">Closed batches waiting to settle</h3>
+        {unsettled.length === 0 ? (
+          <p className="small muted">None. The demo bot settles closed batches when it is running; anyone can.</p>
+        ) : (
+          <div className="stack">
+            {unsettled.map((id) => (
+              <button
+                key={id.toString()}
+                className="secondary"
+                onClick={() => settle(id)}
+                disabled={!account || act.busy}
+              >
+                Settle batch {id.toString()}
+              </button>
+            ))}
+            {!account && <p className="small muted">Connect a wallet to settle.</p>}
+          </div>
+        )}
+        <Status s={act} />
+      </section>
+    </>
   );
 }

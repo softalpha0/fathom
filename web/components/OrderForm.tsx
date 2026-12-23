@@ -73,34 +73,38 @@ export function OrderForm({
       onPlaced(id);
       return id === undefined
         ? 'Order placed. Open it under "My orders" to compare what the public sees with what you see.'
-        : `Order ${id} placed. It is open under "My orders" below: compare what the public sees with what you see.`;
+        : `Order ${id} placed. It is open under "My orders": compare what the public sees with what you see.`;
     });
 
   return (
-    <section className="card">
-      <h2>Place an order</h2>
-      <div className="seg">
-        <button className={isBuy ? 'on' : ''} onClick={() => setIsBuy(true)}>
-          Buy {TOKENS.base.symbol}
+    <section>
+      <h2 className="label">Place an order</h2>
+      <div className="seg" role="group" aria-label="Side">
+        <button aria-pressed={isBuy} onClick={() => setIsBuy(true)}>
+          Buy
         </button>
-        <button className={!isBuy ? 'on' : ''} onClick={() => setIsBuy(false)}>
-          Sell {TOKENS.base.symbol}
+        <button aria-pressed={!isBuy} onClick={() => setIsBuy(false)}>
+          Sell
         </button>
       </div>
-      <label>Size ({TOKENS.base.symbol})</label>
-      <input inputMode="decimal" value={size} onChange={(e) => setSize(e.target.value)} />
-      <label>{isBuy ? 'Pay at most (price per BNB)' : 'Sell for at least (price per BNB)'}</label>
+      <label htmlFor="size">Size ({TOKENS.base.symbol})</label>
+      <input id="size" inputMode="decimal" value={size} onChange={(e) => setSize(e.target.value)} />
       {ladder ? (
-        <select value={chosen} onChange={(e) => setTick(Number(e.target.value))}>
-          {ladder.prices.map((p, i) => (
-            <option key={i} value={i}>
-              ${p.toString()}
-              {i === mid ? ' (near the current price)' : ''}
-            </option>
-          ))}
-        </select>
+        <>
+          <label htmlFor="limit">{isBuy ? 'Pay at most (price per BNB)' : 'Sell for at least (price per BNB)'}</label>
+          <select id="limit" value={chosen} onChange={(e) => setTick(Number(e.target.value))}>
+            {ladder.prices.map((p, i) => (
+              <option key={i} value={i}>
+                ${p.toString()}
+                {i === mid ? ' (near the current price)' : ''}
+              </option>
+            ))}
+          </select>
+        </>
       ) : (
-        <p className="status err">{batch?.ladderError ?? 'Loading prices…'}</p>
+        <p className={batch?.ladderError ? 'status err' : 'muted'} role="status">
+          {batch?.ladderError ?? 'Loading prices…'}
+        </p>
       )}
       <p className="small muted">
         {isBuy && sizeUnits !== undefined && top !== undefined
@@ -108,11 +112,14 @@ export function OrderForm({
           : sizeUnits !== undefined
             ? `Locks ${fmt(sizeUnits)} ${TOKENS.base.symbol}. `
             : ''}
-        If your balance covers less, the order shrinks to what it covers, silently: nothing on chain shows it. Size and
-        price are encrypted in your browser; the side (buy or sell) is public.
-        {left < 30n && ' This batch closes in under 30 seconds: your order may land in the next one.'}
+        If your balance covers less, the order shrinks to what it covers, silently: nothing on chain shows it.
       </p>
-      <button onClick={place} disabled={act.busy || !account || !ladder}>
+      {left < 30n && batch && (
+        <p className="small">
+          <b>This batch closes in under 30 seconds:</b> your order may land in the next one.
+        </p>
+      )}
+      <button className="btn arrow wide" onClick={place} disabled={act.busy || !account || !ladder}>
         {act.busy
           ? 'Working…'
           : !account
@@ -120,6 +127,10 @@ export function OrderForm({
             : `Place encrypted ${isBuy ? 'buy' : 'sell'}`}
       </button>
       <Status s={act} />
+      <p className="small muted">
+        Size and price are encrypted in your browser; the side (buy or sell) is public. Nothing deposited yet? Get test
+        tokens under <a href="#balance">Your encrypted balance</a>.
+      </p>
     </section>
   );
 }
