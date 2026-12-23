@@ -40,7 +40,7 @@ export function lifecycle(onStop: (signal: string) => void = () => undefined) {
       <A extends unknown[], R>(send: (...args: A) => Promise<R>, mayRun: () => boolean = () => true) =>
       async (...args: A): Promise<R> => {
         if (stopping) throw new Stopping();
-        if (!mayRun()) throw new Stopping('this copy of the bot no longer holds the lock');
+        if (!mayRun()) throw new Stopping('this copy of the bot may not send any more');
         return send(...args);
       },
   };

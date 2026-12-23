@@ -13,7 +13,7 @@ import { decrypt, loadDeployment, read, TOKENS } from './demo/lib.ts';
 
 const MIN_TBNB = parseEther('0.02');
 const MIN_VAULT = { base: 1_000_000n, quote: 1_000_000_000n }; // what the bot tops up below
-const BOT_RUN_MAX_AGE_MIN = 75; // the bots workflow starts every 30 min and runs 55 min
+const BOT_RUN_MAX_AGE_MIN = 75; // a run of the bots workflow lasts 55 min
 const SETTLE_GRACE = 180n; // seconds after a batch closes before an unsettled batch counts as red
 const BOTS_WORKFLOW = 'bots.yml';
 

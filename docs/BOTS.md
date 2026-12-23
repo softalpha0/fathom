@@ -20,21 +20,20 @@ pnpm bots --forever  # no end, with /status: the always-on mode, for Railway
 Two bots on one wallet would send transactions with clashing nonces, so only one may trade at a time:
 
 - **Redeploys.** The Railway service has a volume, and Railway does not let two deployments with the same volume be active at once ([docs](https://docs.railway.com/reference/volumes)). The bot also keeps a lock file on that volume: a new copy trades only once the old one has released it, or has not touched it for 2 minutes.
-- **Railway against GitHub.** The Railway bot makes `/status` public, then waits for any GitHub run in progress to end. A GitHub or local run asks `/status` before it starts and on every poll, and leaves unless Railway says that nothing is deployed there. No answer counts as "may be running".
+- **Railway against GitHub.** The Railway bot makes `/status` public, then waits for any GitHub run in progress to end, and until no transaction of the wallet is pending. A GitHub or local run asks `/status` before it starts and on every poll, and leaves unless Railway says that nothing is deployed there. No answer counts as "may be running". This happened for real on 23 Dec 2026: a scheduled GitHub run found the Railway bot up and [refused](https://github.com/softalpha0/fathom/actions/runs/51399474803).
+- **A time limit per pass.** One answer from `/status` is good for one pass only. A GitHub or local run sends nothing more 3 minutes after it asked, and exits 5 minutes after it asked, even if a transaction is still unconfirmed ([pass-limit.ts](../scripts/bots/pass-limit.ts)). So the Railway bot never has to wait longer than that, plus a margin of 2 minutes. (Don't use **Re-run** on a GitHub run from before 24 Dec 2026: it would run the old code, without this limit.)
 - **A clean stop.** On SIGTERM the bot finishes the transaction it is waiting for, starts no other and releases the lock. If Railway kills it first, the lock expires.
 - **The wallet.** The bot runs only with the key of its own wallet, [0xc704…80aC](https://testnet.bscscan.com/address/0xc70480a285035C5B630561e2945b8F57749c80aC). It refuses every other key, the deployer's included.
 
 These rules are tested in [test/bots/bots.ts](../test/bots/bots.ts) (`pnpm test:bots`).
 
-## GitHub Actions: today's host, and the backup
+## GitHub Actions: the manual backup
 
-[.github/workflows/bots.yml](../.github/workflows/bots.yml) starts a run at :07 and :37 past each hour; each run loops for 55 minutes. GitHub says a scheduled run can be delayed when its runners are busy, and can be dropped ([docs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)); the delays we see are measured from the run history once the bot has run for a day. The concurrency group keeps one run going and one queued, so a late start is usually covered by the run before it. When no run is active, a visitor's order waits for its counter-order and its batch waits for someone to press "Settle batch".
+The bot runs on Railway ([a test order it filled](JUDGES.md#the-always-on-bot-fills-an-order)). [.github/workflows/bots.yml](../.github/workflows/bots.yml) is the backup: it starts only by hand, and loops for 55 minutes. It had a schedule until Railway took over; GitHub can delay or drop scheduled runs ([docs](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)). When no bot is running, a visitor's order waits for its counter-order and its batch waits for someone to press "Settle batch".
 
-Scheduled workflows run only from the repository's default branch (`main`).
+The **Demo bot** card on the Trade page shows whether the bot is running, from its `/status`. If it gets no clear answer, it says "status unknown", not "offline".
 
-The **Demo bot** card on the Trade page shows whether the bot is running. Until Railway takes over, it asks GitHub's public API if the workflow's bot step is in progress, and reads the bot's tBNB from the chain. After that it reads `/status`. If it gets no clear answer, it says "status unknown", not "offline".
-
-Once Railway takes over, the schedule is removed and the manual button stays as a backup. To use it: in Railway, open the service's active deployment, choose **Remove**, then **Actions → Demo bots → Run workflow**. A run started while Railway is up refuses and fails.
+To use the backup: in Railway, open the service's active deployment, choose **Remove**, then **Actions → Demo bots → Run workflow**. A run started while Railway is up refuses and fails.
 
 ## Setting up the bot wallet (owner only)
 
@@ -46,7 +45,7 @@ The bot needs its own funded testnet key. The owner creates it locally and adds 
    ```
 2. Send that address about 0.2 tBNB from the [BNB Chain testnet faucet](https://www.bnbchain.org/en/testnet-faucet) or from your deployer wallet. `pnpm health` turns red below 0.02 tBNB.
 3. Add the same key as a GitHub Actions repository secret: **github.com/softalpha0/fathom → Settings → Secrets and variables → Actions → New repository secret**, name `BOT_PRIVATE_KEY`, value: the line's value from your `.env`.
-4. Start the first run by hand: **Actions → Demo bots → Run workflow**. After that the schedule takes over.
+4. Give the same key to Railway, as described below.
 
 `pnpm health` then checks the bot's tBNB, its vault balances (decrypted with `BOT_PRIVATE_KEY` from `.env`) and that the bot is running.
 
@@ -90,4 +89,4 @@ Railway's own docs do not name every button, so a label may differ slightly from
    ```
 9. Press **Deploy**. The log should show `bot 0xc704… always on`. A line that starts with `refusing to run:` says which setting is wrong; nothing was sent.
 
-**The first start.** The bot first waits for its own address to answer, then asks GitHub whether a run is in progress. If GitHub answers, it goes online within a few minutes. GitHub limits anonymous requests per address, and Railway's address may be shared, so GitHub can refuse. The log then says `NOT TRADING YET`, with the latest time trading will start: about 75 minutes after that check began, by when any earlier GitHub run has ended. The site shows "starting" meanwhile. Don't restart the service: the wait would begin again. The same can happen after any redeploy.
+**The first start.** The bot first waits for its own address to answer, then asks GitHub whether a run is in progress. If GitHub answers, it goes online within a few minutes. GitHub limits anonymous requests per address, and Railway's address may be shared, so GitHub can refuse. The log then says `NOT TRADING YET`, with the latest time trading will start: 7 minutes after that check began, by when any earlier GitHub run has exited. The site shows "starting" meanwhile. Don't restart the service: the wait would begin again. The same can happen after any redeploy.

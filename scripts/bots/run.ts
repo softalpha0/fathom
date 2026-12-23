@@ -36,6 +36,7 @@ import {
 import { alwaysOnBot, railwayProblems, statusUrl, waitForOtherBots, walletProblem } from './guards.ts';
 import { lifecycle, Stopping } from './lifecycle.ts';
 import { acquireLock, type Lock } from './lock.ts';
+import { PASS_MS, passLimit, type PassLimit } from './pass-limit.ts';
 import { serveStatus } from './status.ts';
 
 const forever = process.argv.includes('--forever');
@@ -91,7 +92,17 @@ function finish(why: string): never {
   process.exit(0);
 }
 
+/** Sent, but not in a block yet. */
+const inFlight = async () => {
+  const [mined, all] = await Promise.all([
+    publicClient.getTransactionCount({ address: me, blockTag: 'latest' }),
+    publicClient.getTransactionCount({ address: me, blockTag: 'pending' }),
+  ]);
+  return all > mined;
+};
+
 const url = statusUrl();
+let limit: PassLimit | undefined; // for every run but the always-on bot
 if (forever) {
   const problems = railwayProblems(process.env);
   if (problems.length) refuse(...problems);
@@ -102,20 +113,27 @@ if (forever) {
       log(`waiting for the lock: held by ${holder}`);
     },
   });
-  await waitForOtherBots({ ...life, url, instance: live.instance, log });
+  await waitForOtherBots({ ...life, url, instance: live.instance, log, inFlight });
   if (life.stopping()) finish('stopped before trading');
   live.state = 'starting';
 } else if (url) {
+  limit = passLimit(() => {
+    log(`this pass took ${PASS_MS / 60_000} minutes, the most one may take: leaving, so the always-on bot can start`);
+    process.exit(1);
+  });
+  const askedAt = Date.now();
   const other = await alwaysOnBot(url);
   if (other.state === 'up') refuse(`the always-on bot is running (${url}). Two bots must not share a wallet.`);
   if (other.state === 'unknown') refuse(`${url} did not answer clearly, so the always-on bot may still be running`);
+  limit.start(askedAt);
 }
+const maySend = () => (lock?.held() ?? true) && (limit?.maySend() ?? true);
 
 /** The always-on bot waits out an RPC failure at the start; a short run just fails. */
 async function start(): Promise<Party> {
   for (;;) {
     try {
-      return await connectKey(key, { allowEmpty: true });
+      return await connectKey(key, { allowEmpty: true, maySend });
     } catch (e) {
       if (!forever) throw e;
       if (life.stopping()) finish('stopped before trading');
@@ -125,7 +143,7 @@ async function start(): Promise<Party> {
   }
 }
 const bot = await start();
-bot.send = life.guard(bot.send, () => lock?.held() ?? true);
+bot.send = life.guard(bot.send, maySend);
 log(`bot ${me} on market ${market.address}, ${forever ? 'always on' : once ? 'one pass' : `${MINUTES} min`}`);
 
 /** `send` simulates first, so a refusal (for example PriceOutsideLadder) costs no gas: log it and go on. */
@@ -245,8 +263,11 @@ while (Date.now() < end && !life.stopping()) {
     log('lost the lock to another copy of the bot: restarting');
     process.exit(1);
   }
-  if (!forever && url && (await alwaysOnBot(url)).state !== 'stopped')
-    finish('the always-on bot is up, or may be: leaving the wallet to it');
+  if (limit) {
+    if ((await alwaysOnBot(url)).state !== 'stopped')
+      finish('the always-on bot is up, or may be: leaving the wallet to it');
+    limit.start(passStarted);
+  }
   try {
     if (Date.now() - lastTopUp > 15 * 60_000) {
       await topUp();
