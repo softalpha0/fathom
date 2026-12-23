@@ -1,10 +1,10 @@
 {
-  "recordedAt": "2026-12-22T12:52:34.053Z",
-  "commit": "c6f3640",
+  "recordedAt": "2026-12-23T13:47:42.938Z",
+  "commit": "595f51a",
   "script": "evidence/record-mock.ts",
   "mode": "local Hardhat chain with the FHE mock",
   "tests": {
-    "passing": 51,
+    "passing": 58,
     "failing": 0
   },
   "attacks": [
@@ -72,13 +72,13 @@
   "reference10": {
     "matched": 10,
     "batches": 10,
-    "fills": 58,
+    "fills": 48,
     "seed": 20261220
   },
   "reference100": {
     "matched": 100,
     "batches": 100,
-    "fills": 540,
+    "fills": 578,
     "seed": 20261220
   },
   "hcu": [
@@ -86,7 +86,7 @@
       "step": "deposit",
       "hcu": 748032,
       "depth": 369000,
-      "localGas": 1096194
+      "localGas": 1096182
     },
     {
       "step": "cancelOrder",
@@ -98,13 +98,13 @@
       "step": "placeOrder (buy)",
       "hcu": 1791064,
       "depth": 1629000,
-      "localGas": 1672506
+      "localGas": 1672542
     },
     {
       "step": "placeOrder (sell)",
       "hcu": 711064,
       "depth": 549000,
-      "localGas": 1489703
+      "localGas": 1489727
     },
     {
       "step": "settle 1 + 1",
@@ -128,7 +128,7 @@
       "step": "withdraw",
       "hcu": 952064,
       "depth": 573000,
-      "localGas": 1349464
+      "localGas": 1349476
     }
   ]
 }

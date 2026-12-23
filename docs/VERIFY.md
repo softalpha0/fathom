@@ -16,7 +16,9 @@ pnpm verify
 - for every `placeOrder` transaction sent to a recorded market, that the calldata decodes and that `size` and `limit` are 32-byte ciphertext handles carrying chain id 97, never plain numbers (these are counted in the total and listed as `placeOrder calldata checked: N orders`),
 - for a deployment recorded as finalised, that the vault's `finalized()` is true, its `owner()` is the zero address and `isMarket(market)` is true. Nobody can add a market or token after that: with the owner at the zero address, `setMarket` and `addToken` revert permanently with `OwnableUnauthorizedAccount`.
 
-It also re-checks the real BSC mainnet sandwich cases in `evidence/fixtures/sandwiches.json` against BSC mainnet (chain 56): each front-run, victim and back-run transaction exists, succeeded and sits in the recorded block. This is read-only.
+It checks the recorded batch shown on the site (`evidence/data/recorded-order.json`): the calldata, stored handles, events, blocks and times of its two orders and its settlement are what the chain says. The decrypted values next to them can only be read by the two wallets, so they come from the recorded run and are not re-checked here.
+
+It also re-checks the real BSC mainnet sandwich cases in `evidence/fixtures/sandwiches.json` against BSC mainnet (chain 56): each front-run, victim and back-run transaction exists, succeeded and sits in the recorded block, zero-loss cases included. The scan's summary (case count, total, per-day figures, cases outside the default list) is recomputed from the listed cases. For the mainnet case shown on the site (`evidence/data/two-traders.json`), it decodes the trader's calldata again, reads what they paid and received from the pool's `Swap` event, recomputes the loss, and checks that no other case whose victim called the PancakeSwap router lost more. This is read-only.
 
 It prints one line per failure and ends with `N checks passed, 0 failed` (exit code 0, or 1 on any failure).
 
@@ -39,8 +41,11 @@ These send transactions or read mainnet history, so they are not part of `pnpm v
 
 ```sh
 pnpm attacks:testnet       # attacks 3 to 12 on the live market; needs funded keys in .env
-pnpm fixtures:sandwiches   # scans recent BSC mainnet blocks for PancakeSwap V2 sandwiches (read-only)
+pnpm fixtures:sandwiches   # scans recent BSC mainnet blocks for PancakeSwap V2 sandwiches (read-only); the recorded
+                           # scan used HOURS=24, and RESUME=1 continues a scan that was interrupted
 pnpm two-traders           # evidence/data/two-traders.json from the fixtures and the latest attack run
+pnpm recorded-order        # evidence/data/recorded-order.json, the batch the site steps through (reads testnet only)
+pnpm web:data              # copies the public records the site shows into web/generated/
 pnpm proof:record          # runs the mock tests and records the counts for the README
 pnpm proof                 # rewrites the README "Measured" table; pnpm proof --check fails if it is stale
 ```

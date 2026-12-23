@@ -57,6 +57,7 @@
     "test:unit": "hardhat test test/FathomMarket.ts test/FathomVault.ts test/RpcFallback.ts test/day1/FHECounter.ts test/day1/MatchBench.ts test/gas/FathomHCU.ts",
     "slither": "slither contracts/FathomMarket.sol --fail-high",
     "two-traders": "node evidence/two-traders.ts",
+    "recorded-order": "node evidence/recorded-order.ts",
     "bots": "node scripts/bots/run.ts",
     "health": "node scripts/health.ts",
     "wallet:bot": "node scripts/new-bot-wallet.ts",

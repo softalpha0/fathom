@@ -1,12 +1,14 @@
 # Testnet evidence
 
+**Live app: [fathom-ten-xi.vercel.app](https://fathom-ten-xi.vercel.app/)**. No wallet needed to [step through a recorded order](https://fathom-ten-xi.vercel.app/#recorded-order).
+
 BSC testnet (chain 97). `pnpm verify` re-checks every contract and transaction here against the chain, with no keys, and checks on chain that the live vault is finalised.
 
 ## Walkthrough of the site
 
-The site is linked at the top of the [README](../README.md). It works in a desktop browser with MetaMask (or Rabby, OKX) and on a phone inside a wallet app's browser (MetaMask, Trust, OKX). Use a fresh wallet if you like: nothing needs to be in it before step 2.
+The site is at [fathom-ten-xi.vercel.app](https://fathom-ten-xi.vercel.app/). It works in a desktop browser with MetaMask (or Rabby, OKX) and on a phone inside a wallet app's browser (MetaMask, Trust, OKX). Use a fresh wallet if you like: nothing needs to be in it before step 2.
 
-1. **Open the site.** The landing page compares a real BSC sandwich (left, labelled "real BSC case") with a Fathom order on testnet (right). Click **Start trading**.
+1. **Open the site.** The landing page compares a real BSC sandwich (left, labelled "real BSC case") with a Fathom order on testnet (right). Below it, **See a real order, no wallet needed** steps through one recorded batch: order, match, settle, fill, each with its transaction. Click **Start trading** to place your own.
 2. **Connect.** Click **Connect wallet**, approve, then **Switch to BSC testnet** (the wallet adds the network if it doesn't have it). The **Gas** card shows your tBNB. If it says that may not be enough, follow its link to the BNB Chain testnet faucet, get tBNB, and reload.
 3. **Deposit quote tokens.** Under **Your encrypted balance**, pick **cUSDCMock**, leave 2000, and click **Get test tokens and deposit**. Confirm each transaction in the wallet: mint (free test tokens), approve, wrap into the confidential token, let the vault move them (first time only), deposit. The first deposit encrypts in your browser for the first time, which downloads Zama's public key and can take a minute or more; later ones are quicker. To sell as well, deposit some **cWBNBMock** the same way.
 4. **See your balance.** Click **Decrypt my balance** and sign the decryption request (a signature, not a transaction). The table shows the public ciphertext handle next to your decrypted amount.

@@ -1,5 +1,6 @@
 // pnpm web:data: writes the public data the web app reads into web/generated/, from this repo's own records:
-// the live deployment, the contract ABIs, the two-traders comparison and the latest testnet attack run.
+// the live deployment, the contract ABIs, the two-traders comparison, one recorded testnet batch and the latest
+// testnet attack run.
 // Nothing secret: addresses, ABIs and public results only. `pnpm web:data --check` exits 1 if web/generated is
 // out of date (CI runs it).
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -83,6 +84,7 @@ const attacks = JSON.parse(readFileSync(join('evidence/data/testnet', runs.at(-1
 const files: Record<string, unknown> = {
   'fathom.json': fathom,
   'two-traders.json': JSON.parse(readFileSync('evidence/data/two-traders.json', 'utf8')) as unknown,
+  'recorded-order.json': JSON.parse(readFileSync('evidence/data/recorded-order.json', 'utf8')) as unknown,
   'attacks.json': {
     source: `evidence/data/testnet/${runs.at(-1) ?? ''}`,
     startedAt: attacks.startedAt,

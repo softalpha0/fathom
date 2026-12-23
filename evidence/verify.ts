@@ -4,10 +4,21 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Address, Hex } from 'viem';
-import { createPublicClient, http, isAddress, isAddressEqual, toFunctionSelector, zeroAddress } from 'viem';
+import {
+  createPublicClient,
+  http,
+  isAddress,
+  isAddressEqual,
+  parseAbi,
+  parseEventLogs,
+  parseUnits,
+  toFunctionSelector,
+  zeroAddress,
+} from 'viem';
 import { bsc, bscTestnet } from 'viem/chains';
 
 import { decodePlaceOrder, looksLikeHandle, placeOrderAbi } from '../scripts/lib/leaks.ts';
+import { amountInFor, amountOutFor, decodeRouterSwap } from './fixtures/router.ts';
 import { MAINNET_RPCS, pickRpc } from './fixtures/rpc.ts';
 
 interface Tx {
@@ -56,7 +67,8 @@ function* files(dir: string): Generator<string> {
 
 const records = [...files('evidence/data')]
   .map((file) => ({ file, rec: JSON.parse(readFileSync(file, 'utf8')) as EvidenceFile }))
-  .filter(({ rec }) => rec.chainId === 97);
+  // recorded-order.json has its own check below; its transactions are also in the run it was taken from.
+  .filter(({ rec }) => rec.chainId === 97 && Array.isArray(rec.txs));
 
 // Public BSC testnet RPCs, tried in order. One is used only if eth_chainId answers 0x61 (97) and it still serves
 // the oldest recorded receipt: some public RPCs drop old receipts, and then every old transaction would fail.
@@ -220,15 +232,107 @@ for (const { file, rec } of records) {
     else ok++;
   }
 }
+// The recorded batch shown on the site ("See a real order"): everything on its public side is what the chain says.
+{
+  const file = 'evidence/data/recorded-order.json';
+  const shown = JSON.parse(readFileSync(file, 'utf8')) as {
+    market: Address;
+    batch: string;
+    orders: {
+      id: string;
+      trader: Address;
+      tx: Hex;
+      block: string;
+      time: string;
+      public: { side: string; calldataSize: Hex; calldataLimit: Hex; handles: Hex[] };
+    }[];
+    settle: { tx: Hex; block: string; time: string; price: string };
+  };
+  const abi = parseAbi([
+    'event OrderPlaced(uint256 indexed orderId, uint64 indexed batchId, address indexed trader, bool isBuy)',
+    'event BatchSettled(uint64 indexed batchId, uint64 price, uint256 buys, uint256 sells)',
+    'function orderHandles(uint256 orderId) view returns (bytes32 size, bytes32 limit, bytes32 locked, bytes32 fill)',
+  ]);
+  const at = async (hash: Hex) => {
+    const receipt = await publicClient.getTransactionReceipt({ hash });
+    const { timestamp } = await publicClient.getBlock({ blockNumber: receipt.blockNumber });
+    const logs = receipt.logs.filter((l) => isAddressEqual(l.address, shown.market));
+    return { receipt, logs, time: new Date(Number(timestamp) * 1000).toISOString() };
+  };
+  const checks: [string, boolean][] = [];
+  for (const o of shown.orders) {
+    const { receipt, logs, time } = await at(o.tx);
+    const d = decodePlaceOrder((await publicClient.getTransaction({ hash: o.tx })).input);
+    const placed = parseEventLogs({ abi, logs, eventName: 'OrderPlaced' }).at(0)?.args;
+    const handles = await publicClient.readContract({
+      address: shown.market,
+      abi,
+      functionName: 'orderHandles',
+      args: [BigInt(o.id)],
+    });
+    checks.push(
+      [`order ${o.id}: block and time`, receipt.blockNumber.toString() === o.block && time === o.time],
+      [
+        `order ${o.id}: side, size and limit in the calldata`,
+        (d.isBuy ? 'buy' : 'sell') === o.public.side &&
+          d.size === o.public.calldataSize &&
+          d.limit === o.public.calldataLimit,
+      ],
+      [
+        `order ${o.id}: id, batch and trader in OrderPlaced`,
+        !!placed &&
+          placed.orderId.toString() === o.id &&
+          placed.batchId.toString() === shown.batch &&
+          isAddressEqual(placed.trader, o.trader),
+      ],
+      [`order ${o.id}: the four stored handles`, handles.join() === o.public.handles.join()],
+    );
+  }
+  const { receipt, logs, time } = await at(shown.settle.tx);
+  const settled = parseEventLogs({ abi, logs, eventName: 'BatchSettled' }).at(0)?.args;
+  checks.push(
+    ['settlement: block and time', receipt.blockNumber.toString() === shown.settle.block && time === shown.settle.time],
+    [
+      'settlement: batch, price and order counts in BatchSettled',
+      !!settled &&
+        settled.batchId.toString() === shown.batch &&
+        settled.price.toString() === shown.settle.price &&
+        settled.buys === 1n &&
+        settled.sells === 1n,
+    ],
+  );
+  for (const [what, good] of checks) {
+    if (good) ok++;
+    else fail(`${file}: ${what}`);
+  }
+  console.log(`${file}\n  the batch shown on the site: ${checks.length} checks against the chain`);
+}
 console.log(`\nplaceOrder calldata checked: ${orders} orders, size and limit are ciphertext handles in each`);
 
 // The BSC mainnet sandwich fixtures: every front-run, victim and back-run is on chain 56, in the recorded block,
 // and succeeded. A public mainnet RPC is picked as for testnet: it answers chain 56 and serves the oldest receipt.
 // VERIFY_MAINNET_RPC_URL replaces the list.
 const FIXTURES = 'evidence/fixtures/sandwiches.json';
-const fixtures = JSON.parse(readFileSync(FIXTURES, 'utf8')) as {
-  cases: { block: string; frontRun: { tx: Hex }; victim: { tx: Hex }; backRun: { tx: Hex } }[];
+interface Sandwich {
+  block: string;
+  frontRun: { tx: Hex };
+  victim: { tx: Hex };
+  backRun: { tx: Hex };
+  lossUsd: string;
+  tradedToken?: { onPancakeSwapDefaultList: boolean };
+}
+const fixtureFile = JSON.parse(readFileSync(FIXTURES, 'utf8')) as {
+  casesFound: number;
+  totalLossUsdInScan: string;
+  scanned: { hours?: string };
+  perDay?: { cases: string; lossUsd: string };
+  defaultList?: { casesOffList: number; casesOnList: number };
+  zeroLossCasesFound?: number;
+  cases: Sandwich[];
+  zeroLossCases?: Sandwich[];
 };
+// Zero-loss cases are on chain too: every listed transaction is checked.
+const fixtures = { cases: [...fixtureFile.cases, ...(fixtureFile.zeroLossCases ?? [])] };
 let mainnetUrl: string | undefined;
 if (fixtures.cases.length) {
   const oldestCase = [...fixtures.cases].sort((x, y) => Number(BigInt(x.block) - BigInt(y.block)))[0];
@@ -261,6 +365,141 @@ if (mainnetUrl) {
       else ok++;
     }
   console.log(`  ${fixtures.cases.length} sandwich cases, ${fixtures.cases.length * 3} mainnet transactions checked`);
+
+  // The mainnet case shown on the site ("Two traders"): its terms, amounts and loss, from the chain again, and that
+  // it is the largest of the cases whose victim called the PancakeSwap router.
+  const file = 'evidence/data/two-traders.json';
+  const shown = (
+    JSON.parse(readFileSync(file, 'utf8')) as {
+      public: {
+        block: string;
+        swapKind: string;
+        observerReadsFromCalldata: { function: string; fixedAmount: string; limit: string };
+        whatHappened: Record<string, string>;
+        scan: Record<string, string | number>;
+      };
+    }
+  ).public;
+  type RouterCase = Sandwich & {
+    pool: Address;
+    token0: Address;
+    reservesBeforeFrontRun: { reserve0: string; reserve1: string };
+    victim: { viaPancakeRouter: boolean; tokenIn: Address; tokenInDecimals: number; tokenOutDecimals: number };
+  };
+  const cases = fixtureFile.cases as RouterCase[];
+  const router = cases.filter((x) => x.victim.viaPancakeRouter);
+  const decoded = await Promise.all(
+    router.map(async (x) => {
+      const tx = await mainnet.getTransaction({ hash: x.victim.tx });
+      try {
+        return decodeRouterSwap(tx.input, tx.value);
+      } catch {
+        return undefined;
+      }
+    }),
+  );
+  const c = router.find((x) => x.block === shown.block);
+  const swap = c && decoded[router.indexOf(c)];
+  const checks: [string, boolean][] = [
+    ['every router call in the fixture decodes', decoded.every((d) => !!d)],
+    ['number of router cases', router.length === shown.scan.routerCases],
+    [
+      'it is the largest router case',
+      !!c && router.every((x) => Number(x.lossUsd) <= Number(c.lossUsd)) && c.lossUsd === shown.scan.thisLossUsd,
+    ],
+    [
+      'average loss = total / cases',
+      (Number(fixtureFile.totalLossUsdInScan) / cases.length).toFixed(2) === shown.scan.averageLossUsd,
+    ],
+    [
+      'number of cases with a larger loss',
+      cases.filter((x) => Number(x.lossUsd) > Number(shown.scan.thisLossUsd)).length === shown.scan.casesWithLargerLoss,
+    ],
+  ];
+  if (c && swap) {
+    // Recorded amounts are "123.45 SYMBOL"; compare them in base units.
+    const inUnits = (text: string) => parseUnits(text.split(' ')[0], c.victim.tokenInDecimals);
+    const outUnits = (text: string) => parseUnits(text.split(' ')[0], c.victim.tokenOutDecimals);
+    const exactOutput = swap.kind === 'exact-output';
+    const terms = shown.observerReadsFromCalldata;
+    const what = shown.whatHappened;
+    checks.push([
+      'kind of swap, fixed amount and limit, as in the calldata',
+      swap.kind === shown.swapKind &&
+        swap.function === terms.function &&
+        swap.fixed === (exactOutput ? outUnits : inUnits)(terms.fixedAmount) &&
+        swap.limit === (exactOutput ? inUnits : outUnits)(terms.limit),
+    ]);
+    const receipt = await mainnet.getTransactionReceipt({ hash: c.victim.tx });
+    const poolSwap = parseEventLogs({
+      abi: parseAbi([
+        'event Swap(address indexed sender, uint256 amount0In, uint256 amount1In, uint256 amount0Out, uint256 amount1Out, address indexed to)',
+      ]),
+      logs: receipt.logs.filter((l) => isAddressEqual(l.address, c.pool)),
+    }).at(0)?.args;
+    const inIs0 = isAddressEqual(c.token0, c.victim.tokenIn);
+    const paid = poolSwap && (inIs0 ? poolSwap.amount0In : poolSwap.amount1In);
+    const got = poolSwap && (inIs0 ? poolSwap.amount1Out : poolSwap.amount0Out);
+    checks.push([
+      "paid and received, as in the pool's Swap event",
+      paid === inUnits(what.paid) && got === outUnits(what.got),
+    ]);
+    const { reserve0, reserve1 } = c.reservesBeforeFrontRun;
+    const [rIn, rOut] = (inIs0 ? [reserve0, reserve1] : [reserve1, reserve0]).map(BigInt);
+    if (paid && got) {
+      const would = amountOutFor(paid, rIn, rOut);
+      const cost = amountInFor(got, rIn, rOut);
+      checks.push([
+        'loss in tokens and overpayment, at the reserves before the front-run',
+        would === outUnits(what.samePaymentWouldHaveBought) &&
+          would - got === outUnits(what.lossInTokens) &&
+          cost === inUnits(what.sameTokensWouldHaveCost) &&
+          paid - cost === inUnits(what.overpaid),
+      ]);
+    }
+  }
+  for (const [what, good] of checks) {
+    if (good) ok++;
+    else fail(`${file}: ${what}`);
+  }
+  console.log(`${file}\n  the mainnet case shown on the site: ${checks.length} checks`);
+}
+// The summary is arithmetic on the listed cases: recompute it.
+{
+  const fx = fixtureFile;
+  const total = fx.cases.reduce((s, x) => s + Number(x.lossUsd), 0);
+  const zero = fx.zeroLossCases ?? [];
+  const sums: [string, boolean][] = [
+    ['casesFound = number of cases', fx.casesFound === fx.cases.length],
+    ['every counted case lost more than $0.00', fx.cases.every((x) => Number(x.lossUsd) > 0)],
+    ['every zero-loss case is at $0.00', zero.every((x) => Number(x.lossUsd) <= 0)],
+    ['zeroLossCasesFound = number of zero-loss cases', (fx.zeroLossCasesFound ?? 0) === zero.length],
+    ['total = sum of the counted cases', Math.abs(Number(fx.totalLossUsdInScan) - total) < 0.01],
+  ];
+  if (fx.perDay && fx.scanned.hours) {
+    const h = Number(fx.scanned.hours);
+    sums.push([
+      'cases per day = cases / hours * 24',
+      Math.abs(Number(fx.perDay.cases) - (fx.cases.length / h) * 24) < 0.06,
+    ]);
+    sums.push([
+      'loss per day = total / hours * 24',
+      Math.abs(Number(fx.perDay.lossUsd) - (Number(fx.totalLossUsdInScan) / h) * 24) < 0.01 * (24 / h) + 0.01,
+    ]);
+  }
+  if (fx.defaultList) {
+    const off = fx.cases.filter((x) => x.tradedToken && !x.tradedToken.onPancakeSwapDefaultList).length;
+    sums.push([
+      'casesOffList = cases with a token off the PancakeSwap default list',
+      fx.defaultList.casesOffList === off,
+    ]);
+    sums.push(['casesOnList + casesOffList = cases', fx.defaultList.casesOnList + off === fx.cases.length]);
+  }
+  for (const [what, good] of sums) {
+    if (good) ok++;
+    else fail(`${FIXTURES}: ${what}`);
+  }
+  console.log(`  summary re-computed: ${sums.length} checks`);
 }
 
 console.log(`${ok} checks passed, ${bad} failed`);
