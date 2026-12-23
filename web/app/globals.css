@@ -273,6 +273,9 @@ td {
   font-size: 28px;
   font-weight: 700;
 }
+summary {
+  cursor: pointer;
+}
 .losses {
   margin: 12px 0;
 }

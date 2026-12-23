@@ -1,6 +1,6 @@
 // pnpm two-traders: the same kind of order, seen by an observer in public and on Fathom.
 //   (a) public: a real BSC mainnet sandwich from evidence/fixtures/sandwiches.json whose victim called the
-//       PancakeSwap V2 router. Its calldata is decoded here (token, size, direction, slippage limit), next to what
+//       PancakeSwap V2 router. Its calldata is decoded here (token, direction, amount and limit), next to what
 //       the sandwich bot took.
 //   (b) Fathom: the whale order from the latest testnet attack run (evidence/data/testnet/attacks-*.json): what
 //       the same kind of observer reads on BSC testnet.
@@ -9,25 +9,20 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Hex } from 'viem';
-import { createPublicClient, decodeFunctionData, fallback, http, parseAbi } from 'viem';
+import { createPublicClient, fallback, http } from 'viem';
 import { bsc } from 'viem/chains';
 
+import { amountInFor, decodeRouterSwap } from './fixtures/router.ts';
 import { MAINNET_RPCS } from './fixtures/rpc.ts';
-
-const routerAbi = parseAbi([
-  'function swapExactTokensForTokens(uint256 amountIn, uint256 amountOutMin, address[] path, address to, uint256 deadline)',
-  'function swapExactTokensForTokensSupportingFeeOnTransferTokens(uint256 amountIn, uint256 amountOutMin, address[] path, address to, uint256 deadline)',
-  'function swapExactETHForTokens(uint256 amountOutMin, address[] path, address to, uint256 deadline) payable',
-  'function swapExactETHForTokensSupportingFeeOnTransferTokens(uint256 amountOutMin, address[] path, address to, uint256 deadline) payable',
-  'function swapExactTokensForETH(uint256 amountIn, uint256 amountOutMin, address[] path, address to, uint256 deadline)',
-  'function swapExactTokensForETHSupportingFeeOnTransferTokens(uint256 amountIn, uint256 amountOutMin, address[] path, address to, uint256 deadline)',
-]);
 
 interface Case {
   block: string;
   pool: string;
   pair: string;
+  token0: string;
+  reservesBeforeFrontRun: { reserve0: string; reserve1: string };
   victim: {
+    tokenIn: string;
     tx: Hex;
     viaPancakeRouter: boolean;
     tokenInSymbol: string;
@@ -62,76 +57,86 @@ const fixtures = JSON.parse(readFileSync('evidence/fixtures/sandwiches.json', 'u
 };
 const client = createPublicClient({ chain: bsc, transport: fallback(MAINNET_RPCS.map((u) => http(u))) });
 
-// (a) The largest-loss case whose victim's calldata decodes against the PancakeSwap V2 router.
-// Every router case is decoded, to record how many the largest was picked from.
-let pub: Record<string, unknown> | undefined;
-let decodableCases = 0;
+// (a) The largest-loss case whose victim called the PancakeSwap V2 router. Only those calls have a public format, so
+// only there do we know what the trader asked for. Every one is decoded; one that doesn't decode stops the script,
+// because skipping it could change which case is the largest.
 const byLoss = [...fixtures.cases].sort((x, y) => Number(y.lossUsd) - Number(x.lossUsd));
-for (const c of byLoss) {
-  if (!c.victim.viaPancakeRouter) continue;
-  const tx = await client.getTransaction({ hash: c.victim.tx });
-  let decoded;
-  try {
-    decoded = decodeFunctionData({ abi: routerAbi, data: tx.input });
-  } catch {
-    continue;
-  }
-  decodableCases++;
-  if (pub) continue;
-  const args = decoded.args as readonly unknown[];
-  const exactEth = decoded.functionName.startsWith('swapExactETH');
-  const amountIn = exactEth ? tx.value : (args[0] as bigint);
-  const amountOutMin = (exactEth ? args[0] : args[1]) as bigint;
-  const path = (exactEth ? args[1] : args[2]) as string[];
-  const deadline = (exactEth ? args[3] : args[4]) as bigint;
-  const expected = BigInt(c.victimWouldHaveGot);
-  const outDec = c.victim.tokenOutDecimals;
-  pub = {
-    label: 'Real BSC mainnet transactions (chain 56), read from a public RPC.',
-    block: c.block,
-    pool: c.pool,
-    pair: c.pair,
-    victimTx: c.victim.link,
-    frontRunTx: c.frontRun.link,
-    backRunTx: c.backRun.link,
-    observerReadsFromCalldata: {
-      function: decoded.functionName,
-      direction: `${c.victim.tokenInSymbol} -> ${c.victim.tokenOutSymbol}`,
-      path,
-      size: `${fmt(amountIn, c.victim.tokenInDecimals)} ${c.victim.tokenInSymbol}`,
-      minimumAccepted: `${fmt(amountOutMin, outDec)} ${c.victim.tokenOutSymbol}`,
-      slippageAllowed:
-        expected > 0n
-          ? `${((Number(expected - amountOutMin) / Number(expected)) * 100).toFixed(2)}% below the pre-front-run quote`
-          : 'n/a',
-      deadline: deadline.toString(),
-    },
-    whatHappened: {
-      victimWouldHaveGot: `${fmt(expected, outDec)} ${c.victim.tokenOutSymbol} (constant product, 0.25% fee, reserves before the front-run)`,
-      victimGot: `${fmt(c.victim.amountOut, outDec)} ${c.victim.tokenOutSymbol}`,
-      victimLost: `${fmt(c.loss, outDec)} ${c.victim.tokenOutSymbol}, $${c.lossUsd} (${c.usdSource})`,
-      botProfit: `${fmt(c.actorProfitInInputToken, c.victim.tokenInDecimals)} ${c.victim.tokenInSymbol} before gas`,
-    },
-    scan: {
-      record: 'evidence/fixtures/sandwiches.json',
-      venue: 'PancakeSwap V2 only',
-      ...fixtures.scanned,
-      cases: fixtures.casesFound,
-      totalLossUsd: fixtures.totalLossUsdInScan,
-      averageLossUsd: (Number(fixtures.totalLossUsdInScan) / fixtures.casesFound).toFixed(2),
-      medianLossUsd: byLoss[(byLoss.length - 1) >> 1].lossUsd,
-      largestLossUsd: byLoss[0].lossUsd,
-      thisLossUsd: c.lossUsd,
-      casesWithLargerLoss: byLoss.filter((x) => Number(x.lossUsd) > Number(c.lossUsd)).length,
-    },
-  };
-}
-if (!pub) {
-  console.log('No case in evidence/fixtures/sandwiches.json has a victim that called the PancakeSwap V2 router.');
-  process.exit(1);
-}
+const viaRouter = byLoss.filter((c) => c.victim.viaPancakeRouter);
+if (!viaRouter.length) throw new Error('no case in the fixture has a victim that called the PancakeSwap V2 router');
+const swaps = await Promise.all(
+  viaRouter.map(async (c) => {
+    const tx = await client.getTransaction({ hash: c.victim.tx });
+    return decodeRouterSwap(tx.input, tx.value);
+  }),
+);
+const [c] = viaRouter;
+const [swap] = swaps;
+// On a longer route the calldata amounts are in tokens other than the pool's.
+if (swap.path.length !== 2) throw new Error(`block ${c.block}: the route has ${swap.path.length} tokens, expected 2`);
 
-pub.scan = { ...(pub.scan as object), decodableCases };
+const inToken = (v: bigint | string) => `${fmt(v, c.victim.tokenInDecimals)} ${c.victim.tokenInSymbol}`;
+const outToken = (v: bigint | string) => `${fmt(v, c.victim.tokenOutDecimals)} ${c.victim.tokenOutSymbol}`;
+const percent = (part: bigint, whole: bigint) => `${((Number(part) / Number(whole)) * 100).toFixed(2)}%`;
+const { reserve0, reserve1 } = c.reservesBeforeFrontRun;
+const inIsToken0 = c.token0.toLowerCase() === c.victim.tokenIn.toLowerCase();
+const [reserveIn, reserveOut] = (inIsToken0 ? [reserve0, reserve1] : [reserve1, reserve0]).map(BigInt);
+const paid = BigInt(c.victim.amountIn);
+const expected = BigInt(c.victimWouldHaveGot);
+const costBefore = amountInFor(BigInt(c.victim.amountOut), reserveIn, reserveOut);
+const exactOutput = swap.kind === 'exact-output';
+// "WBNB at 438.2666 USDT: ..." when the pool's quote side is WBNB.
+const usdPerWbnb = c.victim.tokenInSymbol === 'WBNB' ? /^WBNB at ([\d.]+) /.exec(c.usdSource)?.[1] : undefined;
+const pub = {
+  label: 'Real BSC mainnet transactions (chain 56), read from a public RPC.',
+  block: c.block,
+  pool: c.pool,
+  pair: c.pair,
+  victimTx: c.victim.link,
+  frontRunTx: c.frontRun.link,
+  backRunTx: c.backRun.link,
+  swapKind: swap.kind,
+  observerReadsFromCalldata: {
+    function: swap.function,
+    direction: `${c.victim.tokenInSymbol} -> ${c.victim.tokenOutSymbol}`,
+    path: swap.path,
+    fixedAmount: exactOutput ? outToken(swap.fixed) : inToken(swap.fixed),
+    limit: exactOutput ? inToken(swap.limit) : outToken(swap.limit),
+    slippageAllowed: exactOutput
+      ? `${percent(swap.limit - costBefore, costBefore)} above the price before the front-run`
+      : `${percent(expected - swap.limit, expected)} below the price before the front-run`,
+    deadline: swap.deadline.toString(),
+  },
+  whatHappened: {
+    paid: inToken(paid),
+    got: outToken(c.victim.amountOut),
+    // The same trade at the pool's reserves before the front-run: constant product, 0.25% fee.
+    sameTokensWouldHaveCost: inToken(costBefore),
+    samePaymentWouldHaveBought: outToken(expected),
+    // The scan's loss, the same for every case and both kinds of swap: the tokens the payment would have bought
+    // minus the tokens received, valued at the pool's price before the front-run.
+    lossInTokens: outToken(c.loss),
+    lossUsd: c.lossUsd,
+    usdSource: c.usdSource,
+    // The same harm counted as money: what was paid minus what the same tokens would have cost.
+    overpaid: inToken(paid - costBefore),
+    ...(usdPerWbnb && { overpaidUsd: ((Number(paid - costBefore) / 1e18) * Number(usdPerWbnb)).toFixed(2) }),
+    botProfit: `${inToken(c.actorProfitInInputToken)} before gas`,
+  },
+  scan: {
+    record: 'evidence/fixtures/sandwiches.json',
+    venue: 'PancakeSwap V2 only',
+    ...fixtures.scanned,
+    cases: fixtures.casesFound,
+    totalLossUsd: fixtures.totalLossUsdInScan,
+    averageLossUsd: (Number(fixtures.totalLossUsdInScan) / fixtures.casesFound).toFixed(2),
+    medianLossUsd: byLoss[(byLoss.length - 1) >> 1].lossUsd,
+    largestLossUsd: byLoss[0].lossUsd,
+    thisLossUsd: c.lossUsd,
+    casesWithLargerLoss: byLoss.filter((x) => Number(x.lossUsd) > Number(c.lossUsd)).length,
+    routerCases: viaRouter.length,
+    routerExactOutput: swaps.filter((x) => x.kind === 'exact-output').length,
+  },
+};
 
 // (b) Fathom: the latest testnet attack run.
 const runs = readdirSync('evidence/data/testnet')
@@ -183,4 +188,7 @@ writeFileSync(
     2,
   ) + '\n',
 );
-console.log('wrote evidence/data/two-traders.json');
+console.log(
+  `wrote evidence/data/two-traders.json: block ${pub.block} ${pub.pair}, $${pub.scan.thisLossUsd}, the largest of ` +
+    `${pub.scan.routerCases} router cases (average of all ${pub.scan.cases}: $${pub.scan.averageLossUsd})`,
+);

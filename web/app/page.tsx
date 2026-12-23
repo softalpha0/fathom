@@ -4,11 +4,14 @@ import attacks from '@/generated/attacks.json';
 import twoTraders from '@/generated/two-traders.json';
 import { RecordedOrder } from '@/components/RecordedOrder';
 import { addressUrl, MARKET, REPO_URL, short } from '@/lib/config';
-import { readable, utc, withoutNote } from '@/lib/readable';
+import { readable, utc } from '@/lib/readable';
 
 const pub = twoTraders.public;
 const fat = twoTraders.fathom;
-const { scan } = pub;
+const { scan, whatHappened: what, observerReadsFromCalldata: read } = pub;
+// The wording below is for a swap that fixes what the trader receives. Another kind needs its own words.
+if (pub.swapKind !== 'exact-output') throw new Error('two-traders.json: the page describes an exact-output swap');
+const larger = (Number(scan.thisLossUsd) / Number(scan.averageLossUsd)).toFixed(1);
 
 export default function Home() {
   return (
@@ -31,19 +34,18 @@ export default function Home() {
           <p>Anyone watching the chain read this from the transaction before it was mined:</p>
           <dl className="kv">
             <dt>Direction</dt>
-            <dd>{pub.observerReadsFromCalldata.direction}</dd>
-            <dt>Size</dt>
-            <dd>{readable(pub.observerReadsFromCalldata.size)}</dd>
-            <dt>Accepts down to</dt>
+            <dd>{read.direction}</dd>
+            <dt>Receives exactly</dt>
+            <dd>{readable(read.fixedAmount)}</dd>
+            <dt>Pays at most</dt>
             <dd>
-              {readable(pub.observerReadsFromCalldata.minimumAccepted)} (
-              {readable(pub.observerReadsFromCalldata.slippageAllowed)})
+              {readable(read.limit, 5)} ({readable(read.slippageAllowed)})
             </dd>
           </dl>
           <p>
-            A bot traded just before and just after it in the same block. The trader got{' '}
-            <b>{readable(pub.whatHappened.victimGot)}</b> instead of{' '}
-            {readable(withoutNote(pub.whatHappened.victimWouldHaveGot))}.
+            This trader fixed the amount to receive and set a maximum to pay. A bot bought just before them in the same
+            block and sold just after. They paid <b>{readable(what.paid, 5)}</b>, almost all of their maximum. Without
+            the front-run the same tokens would have cost {readable(what.sameTokensWouldHaveCost, 5)}.
           </p>
           <dl className="kv losses">
             <dt>This trader lost</dt>
@@ -56,11 +58,27 @@ export default function Home() {
             </dd>
           </dl>
           <p className="small muted">
-            This is the largest case we can decode: the trader called PancakeSwap&apos;s own router with a plain
-            exact-input swap, as {scan.decodableCases} of the {scan.cases} did. It is not the largest loss:{' '}
-            {scan.casesWithLargerLoss} cases lost more, up to ${scan.largestLossUsd}. PancakeSwap V2 only,{' '}
-            {utc(scan.fromTime)} to {utc(scan.toTime)}, blocks {scan.fromBlock} to {scan.toBlock}.
+            <b>Larger than typical:</b> about {larger} times the average; the median is ${scan.medianLossUsd}. It is the
+            largest of the {scan.routerCases} cases where the trader called PancakeSwap&apos;s own router, the ones
+            whose exact terms we can decode. Among all {scan.cases}, {scan.casesWithLargerLoss} lost more, up to $
+            {scan.largestLossUsd}. PancakeSwap V2 only, {utc(scan.fromTime)} to {utc(scan.toTime)}, blocks{' '}
+            {scan.fromBlock} to {scan.toBlock}.
           </p>
+          <details className="small muted">
+            <summary>How the loss is worked out</summary>
+            <p>
+              The same way for every case, so they can be compared: the tokens the trader&apos;s payment would have
+              bought just before the front-run, minus the tokens they got, valued at the pool&apos;s price at that
+              moment. Here that is {readable(what.samePaymentWouldHaveBought, 6)} minus {readable(what.got, 6)}:{' '}
+              {readable(what.lossInTokens)}, or ${what.lossUsd}.
+            </p>
+            <p>
+              This trader did receive the exact amount they asked for, so what they felt is the extra cost:{' '}
+              {readable(what.paid, 5)} minus {readable(what.sameTokensWouldHaveCost, 5)} is {readable(what.overpaid)},
+              or ${what.overpaidUsd}. It is slightly more than ${what.lossUsd} because the pool&apos;s price rises as
+              you buy, and it charges a 0.25% fee.
+            </p>
+          </details>
           <p className="small muted">
             Numbers are rounded for reading. Exact values are in{' '}
             <a href={`${REPO_URL}/blob/main/evidence/data/two-traders.json`}>the record</a> and the transactions.

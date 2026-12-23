@@ -1,28 +1,35 @@
 {
-  "generatedAt": "2026-12-23T13:59:57.162Z",
+  "generatedAt": "2026-12-23T15:17:36.290Z",
   "script": "evidence/two-traders.ts",
   "public": {
     "label": "Real BSC mainnet transactions (chain 56), read from a public RPC.",
-    "block": "140806248",
-    "pool": "0xd4cef54c560a4d26076b25413c13130a42cb644f",
-    "pair": "WBNB/同行者",
-    "victimTx": "https://bscscan.com/tx/0x9d5419e09beb84c98b7e684588827cb9cff9f9681d74cc6c2bb91f1bab10a939",
-    "frontRunTx": "https://bscscan.com/tx/0x46a6756ee83c81104c84843763e17d9fa86353ad96be7f3f30d00db5d26ba741",
-    "backRunTx": "https://bscscan.com/tx/0x22b3d04751db91d1026b7845df2a6cd971eab88bdd7ec7a5be9591aa781fe6a7",
+    "block": "140781503",
+    "pool": "0x9b487fe6c7f4d62df0a63dbfb0b56b60e55c55f5",
+    "pair": "DOYR/WBNB",
+    "victimTx": "https://bscscan.com/tx/0x8495b2c5d9a830aff2557c1ffe2c8285831ecef739af52a632f3040f2c5da845",
+    "frontRunTx": "https://bscscan.com/tx/0x9fd3ef3d8768bc3bb3d335e2a9c6972d7760a00c0b8945d58856d9a4e048eee9",
+    "backRunTx": "https://bscscan.com/tx/0x92c8a4decb0ca791abcbabf6f35259f98e458f93fab0e083fd7e91b8bcf7e4bf",
+    "swapKind": "exact-output",
     "observerReadsFromCalldata": {
-      "function": "swapExactETHForTokensSupportingFeeOnTransferTokens",
-      "direction": "WBNB -> 同行者",
-      "path": ["0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c", "0xD0B1923241C08986614Ac647E8fF76737Dbe7777"],
-      "size": "0.1 WBNB",
-      "minimumAccepted": "1427245.220673211532677411 同行者",
-      "slippageAllowed": "10.00% below the pre-front-run quote",
-      "deadline": "1797930594"
+      "function": "swapTokensForExactTokens",
+      "direction": "WBNB -> DOYR",
+      "path": ["0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c", "0x925c8Ab7A9a8a148E87CD7f1EC7ECc3625864444"],
+      "fixedAmount": "1365326.27 DOYR",
+      "limit": "0.546647009227659159 WBNB",
+      "slippageAllowed": "5.00% above the price before the front-run",
+      "deadline": "1797919572"
     },
     "whatHappened": {
-      "victimWouldHaveGot": "1585828.022970235036308235 同行者 (constant product, 0.25% fee, reserves before the front-run)",
-      "victimGot": "1493264.662433653440341927 同行者",
-      "victimLost": "92563.360536581595966308 同行者, $2.56 (WBNB at 442.9227 USDT: PancakeSwap V2 WBNB/USDT reserves, Sync in block 140806243)",
-      "botProfit": "0.000757713233415472 WBNB before gas"
+      "paid": "0.54656404556084514 WBNB",
+      "got": "1365326.27 DOYR",
+      "sameTokensWouldHaveCost": "0.520616199264437295 WBNB",
+      "samePaymentWouldHaveBought": "1432987.982362782752422269 DOYR",
+      "lossInTokens": "67661.712362782752422269 DOYR",
+      "lossUsd": "11.22",
+      "usdSource": "WBNB at 438.2666 USDT: PancakeSwap V2 WBNB/USDT reserves, Sync in block 140781482",
+      "overpaid": "0.025947846296407845 WBNB",
+      "overpaidUsd": "11.37",
+      "botProfit": "0.004138458711261073 WBNB before gas"
     },
     "scan": {
       "record": "evidence/fixtures/sandwiches.json",
@@ -38,9 +45,10 @@
       "averageLossUsd": "4.29",
       "medianLossUsd": "2.81",
       "largestLossUsd": "40.78",
-      "thisLossUsd": "2.56",
-      "casesWithLargerLoss": 71,
-      "decodableCases": 6
+      "thisLossUsd": "11.22",
+      "casesWithLargerLoss": 10,
+      "routerCases": 9,
+      "routerExactOutput": 3
     }
   },
   "fathom": {

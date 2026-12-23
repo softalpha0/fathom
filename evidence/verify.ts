@@ -11,12 +11,14 @@ import {
   isAddressEqual,
   parseAbi,
   parseEventLogs,
+  parseUnits,
   toFunctionSelector,
   zeroAddress,
 } from 'viem';
 import { bsc, bscTestnet } from 'viem/chains';
 
 import { decodePlaceOrder, looksLikeHandle, placeOrderAbi } from '../scripts/lib/leaks.ts';
+import { amountInFor, amountOutFor, decodeRouterSwap } from './fixtures/router.ts';
 import { MAINNET_RPCS, pickRpc } from './fixtures/rpc.ts';
 
 interface Tx {
@@ -363,6 +365,105 @@ if (mainnetUrl) {
       else ok++;
     }
   console.log(`  ${fixtures.cases.length} sandwich cases, ${fixtures.cases.length * 3} mainnet transactions checked`);
+
+  // The mainnet case shown on the site ("Two traders"): its terms, amounts and loss, from the chain again, and that
+  // it is the largest of the cases whose victim called the PancakeSwap router.
+  const file = 'evidence/data/two-traders.json';
+  const shown = (
+    JSON.parse(readFileSync(file, 'utf8')) as {
+      public: {
+        block: string;
+        swapKind: string;
+        observerReadsFromCalldata: { function: string; fixedAmount: string; limit: string };
+        whatHappened: Record<string, string>;
+        scan: Record<string, string | number>;
+      };
+    }
+  ).public;
+  type RouterCase = Sandwich & {
+    pool: Address;
+    token0: Address;
+    reservesBeforeFrontRun: { reserve0: string; reserve1: string };
+    victim: { viaPancakeRouter: boolean; tokenIn: Address; tokenInDecimals: number; tokenOutDecimals: number };
+  };
+  const cases = fixtureFile.cases as RouterCase[];
+  const router = cases.filter((x) => x.victim.viaPancakeRouter);
+  const decoded = await Promise.all(
+    router.map(async (x) => {
+      const tx = await mainnet.getTransaction({ hash: x.victim.tx });
+      try {
+        return decodeRouterSwap(tx.input, tx.value);
+      } catch {
+        return undefined;
+      }
+    }),
+  );
+  const i = router.findIndex((x) => x.block === shown.block);
+  const c = router[i];
+  const swap = decoded[i];
+  const checks: [string, boolean][] = [
+    ['every router call in the fixture decodes', decoded.every((d) => !!d)],
+    ['number of router cases', router.length === shown.scan.routerCases],
+    [
+      'it is the largest router case',
+      !!c && router.every((x) => Number(x.lossUsd) <= Number(c.lossUsd)) && c.lossUsd === shown.scan.thisLossUsd,
+    ],
+    [
+      'average loss = total / cases',
+      (Number(fixtureFile.totalLossUsdInScan) / cases.length).toFixed(2) === shown.scan.averageLossUsd,
+    ],
+    [
+      'number of cases with a larger loss',
+      cases.filter((x) => Number(x.lossUsd) > Number(shown.scan.thisLossUsd)).length === shown.scan.casesWithLargerLoss,
+    ],
+  ];
+  if (c && swap) {
+    // Recorded amounts are "123.45 SYMBOL"; compare them in base units.
+    const inUnits = (text: string) => parseUnits(text.split(' ')[0], c.victim.tokenInDecimals);
+    const outUnits = (text: string) => parseUnits(text.split(' ')[0], c.victim.tokenOutDecimals);
+    const exactOutput = swap.kind === 'exact-output';
+    const terms = shown.observerReadsFromCalldata;
+    const what = shown.whatHappened;
+    checks.push([
+      'kind of swap, fixed amount and limit, as in the calldata',
+      swap.kind === shown.swapKind &&
+        swap.function === terms.function &&
+        swap.fixed === (exactOutput ? outUnits : inUnits)(terms.fixedAmount) &&
+        swap.limit === (exactOutput ? inUnits : outUnits)(terms.limit),
+    ]);
+    const receipt = await mainnet.getTransactionReceipt({ hash: c.victim.tx });
+    const poolSwap = parseEventLogs({
+      abi: parseAbi([
+        'event Swap(address indexed sender, uint256 amount0In, uint256 amount1In, uint256 amount0Out, uint256 amount1Out, address indexed to)',
+      ]),
+      logs: receipt.logs.filter((l) => isAddressEqual(l.address, c.pool)),
+    }).at(0)?.args;
+    const inIs0 = isAddressEqual(c.token0, c.victim.tokenIn);
+    const paid = poolSwap && (inIs0 ? poolSwap.amount0In : poolSwap.amount1In);
+    const got = poolSwap && (inIs0 ? poolSwap.amount1Out : poolSwap.amount0Out);
+    checks.push([
+      "paid and received, as in the pool's Swap event",
+      paid === inUnits(what.paid) && got === outUnits(what.got),
+    ]);
+    const { reserve0, reserve1 } = c.reservesBeforeFrontRun;
+    const [rIn, rOut] = (inIs0 ? [reserve0, reserve1] : [reserve1, reserve0]).map(BigInt);
+    if (paid && got) {
+      const would = amountOutFor(paid, rIn, rOut);
+      const cost = amountInFor(got, rIn, rOut);
+      checks.push([
+        'loss in tokens and overpayment, at the reserves before the front-run',
+        would === outUnits(what.samePaymentWouldHaveBought) &&
+          would - got === outUnits(what.lossInTokens) &&
+          cost === inUnits(what.sameTokensWouldHaveCost) &&
+          paid - cost === inUnits(what.overpaid),
+      ]);
+    }
+  }
+  for (const [what, good] of checks) {
+    if (good) ok++;
+    else fail(`${file}: ${what}`);
+  }
+  console.log(`${file}\n  the mainnet case shown on the site: ${checks.length} checks`);
 }
 // The summary is arithmetic on the listed cases: recompute it.
 {
