@@ -227,7 +227,9 @@ export function MyOrders({
                         ? `${fmt(c.fill)} ${TOKENS.base.symbol} at $${o.batch.price} = ${fmt(c.fill * o.batch.price)} ${TOKENS.quote.symbol}`
                         : o.cancelled
                           ? 'none, order cancelled'
-                          : 'not settled yet',
+                          : o.batch.settled
+                            ? 'settled, press Decrypt to see your fill'
+                            : 'not settled yet',
                     ],
                   ]}
                 />
