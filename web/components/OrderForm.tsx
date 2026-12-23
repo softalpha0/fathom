@@ -3,6 +3,7 @@
 import { useState } from 'react';
 
 import { fmt, MARKET, marketAbi, parseAmount, publicClient, TOKENS } from '@/lib/config';
+import { DEFAULT_ORDER, midTick } from '@/lib/defaults';
 import { encryptValues } from '@/lib/fhe';
 import { type BatchView, orderIdOf, readBatch } from '@/lib/market';
 import { useWallet } from '@/lib/wallet';
@@ -23,13 +24,13 @@ export function OrderForm({
   onPlaced: (id?: bigint) => void;
 }) {
   const { account, write, sdk } = useWallet();
-  const [isBuy, setIsBuy] = useState(true);
-  const [size, setSize] = useState('0.1');
+  const [isBuy, setIsBuy] = useState(DEFAULT_ORDER.isBuy);
+  const [size, setSize] = useState(DEFAULT_ORDER.size);
   const [tick, setTick] = useState<number>();
   const act = useAction();
 
   const ladder = batch?.ladder;
-  const mid = ladder ? Math.floor(ladder.numTicks / 2) : 0;
+  const mid = ladder ? midTick(ladder.numTicks) : 0;
   const chosen = tick ?? mid;
   let sizeUnits: bigint | undefined;
   try {

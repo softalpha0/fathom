@@ -147,7 +147,10 @@ export default function Home() {
             </li>
             <li>
               <h3>Get test tokens and deposit</h3>
-              <p>One button mints test cWBNBMock and cUSDCMock and puts them in your encrypted balance.</p>
+              <p>
+                One button mints free test tokens and puts them in your encrypted balance, one token at a time. A buy
+                needs cUSDCMock; a sell needs cWBNBMock.
+              </p>
             </li>
             <li>
               <h3>Place an order</h3>
