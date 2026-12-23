@@ -1,0 +1,14 @@
+# Only what the bot needs, and never a key.
+*
+!package.json
+!pnpm-lock.yaml
+!tsconfig.json
+!hardhat.config.ts
+!contracts
+!tasks
+!scripts
+!web/lib/rpc.ts
+!web/lib/bot-status.ts
+!evidence/data/deployments
+**/.env
+**/.env.*

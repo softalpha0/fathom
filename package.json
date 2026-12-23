@@ -55,6 +55,7 @@
     "proof": "node evidence/proof.ts",
     "proof:record": "node evidence/record-mock.ts",
     "test:unit": "hardhat test test/FathomMarket.ts test/FathomVault.ts test/RpcFallback.ts test/day1/FHECounter.ts test/day1/MatchBench.ts test/gas/FathomHCU.ts",
+    "test:bots": "node --test test/bots/bots.ts",
     "slither": "slither contracts/FathomMarket.sol --fail-high",
     "two-traders": "node evidence/two-traders.ts",
     "recorded-order": "node evidence/recorded-order.ts",

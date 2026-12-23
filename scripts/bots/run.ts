@@ -10,13 +10,18 @@
 //
 // Modes:  pnpm bots              loop for BOT_MINUTES (default 55), polling every 10 s
 //         pnpm bots --once       one pass, for a scheduler
+//         pnpm bots --forever    no end, with /status: the always-on bot on Railway (docs/BOTS.md)
 //
-// Key: BOT_PRIVATE_KEY (a testnet-only wallet with a little tBNB). Never printed. For a local trial only,
-// BOT_KEY_FROM_DEPLOYER=1 derives one from DEPLOYER_PRIVATE_KEY in memory (as the attack runner's helpers do).
-import type { Address, Hex } from 'viem';
-import { encodePacked, keccak256, parseEther } from 'viem';
+// Key: BOT_PRIVATE_KEY, the bot's own testnet-only wallet. Never printed; any other wallet's key is refused.
+// One bot at a time: see lock.ts (redeploys) and guards.ts (Railway against GitHub Actions or a local run).
+import { randomBytes } from 'node:crypto';
 
-import { connect, connectKey, envKey, publicClient } from '../lib/chain.ts';
+import type { Address, Hex } from 'viem';
+import { parseEther } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+
+import { type BotReport, BOT_SERVICE } from '../../web/lib/bot-status.ts';
+import { connectKey, envKey, publicClient } from '../lib/chain.ts';
 import {
   chainNow,
   decrypt,
@@ -25,11 +30,15 @@ import {
   loadDeployment,
   read,
   sendOrder,
-  sleep,
   TOKENS,
   type Party,
 } from '../demo/lib.ts';
+import { alwaysOnBot, railwayProblems, statusUrl, waitForOtherBots, walletProblem } from './guards.ts';
+import { lifecycle, Stopping } from './lifecycle.ts';
+import { acquireLock, type Lock } from './lock.ts';
+import { serveStatus } from './status.ts';
 
+const forever = process.argv.includes('--forever');
 const once = process.argv.includes('--once');
 const MINUTES = Number(process.env.BOT_MINUTES ?? 55);
 const POLL_MS = 10_000;
@@ -46,26 +55,78 @@ const log = (msg: string) => {
   console.log(`${new Date().toISOString()} ${msg}`);
 };
 
-function botKey(): Hex {
-  if (process.env.BOT_PRIVATE_KEY) return envKey('BOT_PRIVATE_KEY');
-  if (process.env.BOT_KEY_FROM_DEPLOYER === '1')
-    return keccak256(encodePacked(['bytes32', 'string'], [envKey('DEPLOYER_PRIVATE_KEY'), 'fathom-bot-0']));
-  throw new Error('BOT_PRIVATE_KEY is not set (see .env.example).');
+/** Stops before anything is sent. The message never contains a key. */
+function refuse(...why: string[]): never {
+  for (const w of why) log(`refusing to run: ${w}`);
+  process.exit(1);
 }
 
-const { vault, market } = loadDeployment();
-const bot: Party = await connectKey(botKey(), { allowEmpty: true });
-// Local trial only: the deployer wallet funds the derived bot wallet with a little tBNB for gas.
-if (
-  process.env.BOT_KEY_FROM_DEPLOYER === '1' &&
-  (await publicClient.getBalance({ address: bot.account.address })) < MIN_TBNB
-) {
-  const alice = await connect('DEPLOYER_PRIVATE_KEY');
-  const hash = await alice.walletClient.sendTransaction({ to: bot.account.address, value: parseEther('0.03') });
-  await alice.confirm('deployer: send the local bot 0.03 tBNB for gas', hash);
+const { vault, market, deployer } = loadDeployment();
+if (!process.env.BOT_PRIVATE_KEY) refuse('BOT_PRIVATE_KEY is not set (see docs/BOTS.md)');
+const key = envKey('BOT_PRIVATE_KEY');
+const me = privateKeyToAccount(key).address;
+const wrongWallet = walletProblem(me, deployer);
+if (wrongWallet) refuse(wrongWallet);
+
+const live: Omit<BotReport, 'now' | 'usage'> = {
+  service: BOT_SERVICE,
+  state: 'waiting',
+  instance: randomBytes(6).toString('hex'),
+  commit: process.env.RAILWAY_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
+  address: me,
+  startedAt: new Date().toISOString(),
+  lastPollAt: null,
+  lastSettled: null,
+  lastOrder: null,
+  hasGas: null,
+};
+const life = lifecycle((signal) => {
+  live.state = 'stopping';
+  log(`${signal}: finishing the current transaction, starting no other`);
+});
+let lock: Lock | undefined;
+function finish(why: string): never {
+  lock?.release();
+  log(why);
+  process.exit(0);
 }
-const me = bot.account.address;
-log(`bot ${me} on market ${market.address}, ${once ? 'one pass' : `${MINUTES} min`}`);
+
+const url = statusUrl();
+if (forever) {
+  const problems = railwayProblems(process.env);
+  if (problems.length) refuse(...problems);
+  await serveStatus(live, Number(process.env.PORT));
+  lock = await acquireLock(process.env.RAILWAY_VOLUME_MOUNT_PATH ?? '', live.instance, {
+    ...life,
+    onWait: (holder) => {
+      log(`waiting for the lock: held by ${holder}`);
+    },
+  });
+  await waitForOtherBots({ ...life, url, instance: live.instance, log });
+  if (life.stopping()) finish('stopped before trading');
+  live.state = 'starting';
+} else if (url) {
+  const other = await alwaysOnBot(url);
+  if (other.state === 'up') refuse(`the always-on bot is running (${url}). Two bots must not share a wallet.`);
+  if (other.state === 'unknown') refuse(`${url} did not answer clearly, so the always-on bot may still be running`);
+}
+
+/** The always-on bot waits out an RPC failure at the start; a short run just fails. */
+async function start(): Promise<Party> {
+  for (;;) {
+    try {
+      return await connectKey(key, { allowEmpty: true });
+    } catch (e) {
+      if (!forever) throw e;
+      if (life.stopping()) finish('stopped before trading');
+      log(`cannot start yet: ${(e as Error).message.split('\n')[0]}`);
+      await life.sleep(30_000);
+    }
+  }
+}
+const bot = await start();
+bot.send = life.guard(bot.send, () => lock?.held() ?? true);
+log(`bot ${me} on market ${market.address}, ${forever ? 'always on' : once ? 'one pass' : `${MINUTES} min`}`);
 
 /** `send` simulates first, so a refusal (for example PriceOutsideLadder) costs no gas: log it and go on. */
 async function trySend(fn: string, args: readonly unknown[], label: string) {
@@ -80,17 +141,20 @@ async function trySend(fn: string, args: readonly unknown[], label: string) {
 
 async function settleClosed() {
   const current = await read<bigint>(market, 'currentBatch');
-  for (let b = current - 1n; b >= 0n && b >= current - LOOKBACK; b--) {
+  for (let b = current - 1n; b >= 0n && b >= current - LOOKBACK && !life.stopping(); b--) {
     const [settled, , buys, sells] = await read<[boolean, bigint, bigint[], bigint[]]>(market, 'batchInfo', [b]);
     if (settled || buys.length + sells.length === 0) continue;
-    if (await trySend('settle', [b], `settle batch ${b} (${buys.length} buys, ${sells.length} sells)`))
+    if (await trySend('settle', [b], `settle batch ${b} (${buys.length} buys, ${sells.length} sells)`)) {
+      live.lastSettled = { batch: b.toString(), at: new Date().toISOString() };
       log(`settled batch ${b}`);
+    }
   }
 }
 
 // Orders are encrypted ahead of time: encryption takes longer than a batch's last minute.
 const ready: { buy?: Awaited<ReturnType<typeof encryptOrder>>; sell?: Awaited<ReturnType<typeof encryptOrder>> } = {};
 async function prepare() {
+  if (life.stopping()) return;
   ready.buy ??= await encryptOrder(bot, market, SIZE, BUY_TICK);
   ready.sell ??= await encryptOrder(bot, market, SIZE, SELL_TICK);
 }
@@ -129,6 +193,7 @@ async function counterOrders() {
         isBuy,
         order,
       );
+      live.lastOrder = { batch: placed.batch.toString(), at: new Date().toISOString() };
       log(`batch ${placed.batch}: ${isBuy ? 'buy' : 'sell'} order ${placed.id} placed`);
     } catch (e) {
       log(`counter-order refused: ${(e as Error).message.split('\n')[0]}`);
@@ -140,6 +205,7 @@ async function counterOrders() {
 
 async function topUp() {
   const tbnb = await publicClient.getBalance({ address: me });
+  live.hasGas = tbnb >= MIN_TBNB;
   if (tbnb < MIN_TBNB) log(`LOW tBNB: ${Number(tbnb) / 1e18} (needs at least ${Number(MIN_TBNB) / 1e18})`);
   for (const asset of ['base', 'quote'] as const) {
     const h = await read<Hex>(vault, 'balanceOf', [me, TOKENS[asset].wrapper]);
@@ -155,26 +221,45 @@ async function pass() {
   await counterOrders();
 }
 
-await topUp();
 if (once) {
+  await topUp();
   await pass();
-} else {
-  const end = Date.now() + MINUTES * 60_000;
-  let lastTopUp = Date.now();
-  while (Date.now() < end) {
-    try {
-      await pass();
-      if (Date.now() - lastTopUp > 15 * 60_000) {
-        await topUp();
-        lastTopUp = Date.now();
-      }
-      await prepare();
-    } catch (e) {
-      // One failed read or send must not end the run: log it and try again on the next poll.
-      log(`error: ${(e as Error).message.split('\n')[0]}`);
-    }
-    await sleep(POLL_MS);
-  }
+  finish('done');
 }
-log('done');
-process.exit(0);
+
+const HUNG_MS = 15 * 60_000;
+let passStarted = Date.now();
+if (forever)
+  // A pass that never ends would leave a bot that is up but does nothing. Exiting with an error restarts it.
+  setInterval(() => {
+    if (Date.now() - passStarted < HUNG_MS) return;
+    log('a poll has been running for 15 minutes: restarting');
+    process.exit(1);
+  }, 60_000).unref();
+
+const end = forever ? Infinity : Date.now() + MINUTES * 60_000;
+let lastTopUp = 0;
+while (Date.now() < end && !life.stopping()) {
+  passStarted = Date.now();
+  if (lock && !lock.held()) {
+    log('lost the lock to another copy of the bot: restarting');
+    process.exit(1);
+  }
+  if (!forever && url && (await alwaysOnBot(url)).state !== 'stopped')
+    finish('the always-on bot is up, or may be: leaving the wallet to it');
+  try {
+    if (Date.now() - lastTopUp > 15 * 60_000) {
+      await topUp();
+      lastTopUp = Date.now();
+    }
+    await pass();
+    await prepare();
+    live.lastPollAt = new Date().toISOString();
+    if (live.state === 'starting') live.state = 'online';
+  } catch (e) {
+    // One failed read or send must not end the run: log it and try again on the next poll.
+    if (!(e instanceof Stopping)) log(`error: ${(e as Error).message.split('\n')[0]}`);
+  }
+  await life.sleep(POLL_MS);
+}
+finish('done');

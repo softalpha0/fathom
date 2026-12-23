@@ -4,12 +4,13 @@
 import { useEffect, useState } from 'react';
 
 import { addressUrl, REPO_URL } from '@/lib/config';
-import { BOT_ADDRESS, type BotState, readBot } from '@/lib/bot';
+import { type BotState, POLL_MS, readBot } from '@/lib/bot';
+import { BOT_ADDRESS } from '@/lib/bot-status';
 import { utc } from '@/lib/readable';
 
 const TEXT = {
   online: 'It answers an order with one small order on the other side (0.1 cWBNBMock), and settles closed batches.',
-  starting: 'It is starting up and should be ready in under a minute.',
+  starting: 'It is starting up and should be ready in a few minutes.',
   'out-of-gas': 'It is running but its wallet is out of tBNB, so it cannot trade.',
   offline:
     'Your order fills only if another trader joins the batch. If nobody does, your funds come back when the batch settles, and you can press "Settle batch" yourself.',
@@ -32,7 +33,7 @@ export function BotStatus() {
         if (live) setBot(b);
       });
     load();
-    const poll = setInterval(load, 5 * 60_000);
+    const poll = setInterval(load, POLL_MS);
     return () => {
       live = false;
       clearInterval(poll);

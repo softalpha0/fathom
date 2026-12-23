@@ -6,6 +6,9 @@ name: Demo bots
 # Delays: GitHub can start a scheduled run late when its runners are busy, and can drop one (see docs/BOTS.md).
 # Runs start every 30 minutes; the concurrency group keeps one running and one queued, so a late start is usually
 # covered by the run before it. Scheduled workflows run only from the default branch (main).
+#
+# Backup only once the always-on bot runs on Railway: the bot refuses to start here while that one is up, or may be.
+# The schedule is removed when Railway takes over; the manual button stays.
 on:
   schedule:
     - cron: '7,37 * * * *'
