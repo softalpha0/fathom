@@ -148,9 +148,11 @@ export async function helpers(alice: Party, count: number) {
 export function loadDeployment() {
   if (!existsSync(DEPLOYMENT_FILE)) throw new Error(`No ${DEPLOYMENT_FILE}: run pnpm deploy:bsctestnet first.`);
   const d = JSON.parse(readFileSync(DEPLOYMENT_FILE, 'utf8')) as {
+    deployer: Address;
     contracts: { FathomVault: Address; FathomMarket: Address };
   };
   return {
+    deployer: d.deployer,
     vault: { address: d.contracts.FathomVault, abi: vaultAbi },
     market: { address: d.contracts.FathomMarket, abi: marketAbi },
   };

@@ -1,5 +1,5 @@
 // pnpm health: pre-demo check. One line per check, green or red; exits 1 on any red.
-// Reads BSC testnet and GitHub's public API. BOT_PRIVATE_KEY (in .env) is used only to decrypt the bot's own
+// Reads BSC testnet and the bot's /status (GitHub's public API while the bot runs there). BOT_PRIVATE_KEY (in .env) is used only to decrypt the bot's own
 // vault balance; without it that line is red.
 import { execSync } from 'node:child_process';
 
@@ -7,6 +7,7 @@ import type { Address, Hex } from 'viem';
 import { formatEther, parseEther, zeroAddress } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
+import { BOT_STATUS_URL, isBotReport, isPolling } from '../web/lib/bot-status.ts';
 import { connectKey, envKey, publicClient } from './lib/chain.ts';
 import { decrypt, loadDeployment, read, TOKENS } from './demo/lib.ts';
 
@@ -101,7 +102,17 @@ await guard('bot wallet', async () => {
   }
 });
 
-await guard('last bot run', async () => {
+await guard('bot', async () => {
+  if (BOT_STATUS_URL) {
+    const res = await fetch(BOT_STATUS_URL, { signal: AbortSignal.timeout(20_000) });
+    const r: unknown = res.ok ? await res.json() : undefined;
+    if (!isBotReport(r)) {
+      line(false, `always-on bot: ${BOT_STATUS_URL} answered ${res.status}`);
+      return;
+    }
+    line(isPolling(r), `always-on bot: ${r.state}, last poll ${r.lastPollAt ?? 'none yet'}, up since ${r.startedAt}`);
+    return;
+  }
   const repo =
     process.env.GITHUB_REPOSITORY ??
     /github\.com[:/](.+?)(\.git)?$/.exec(execSync('git remote get-url origin').toString().trim())?.[1];
