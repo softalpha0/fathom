@@ -10,7 +10,8 @@ import { utc } from '@/lib/readable';
 
 const TEXT = {
   online: 'It answers an order with one small order on the other side (0.1 cWBNBMock), and settles closed batches.',
-  starting: 'It is starting up and should be ready in a few minutes.',
+  starting:
+    'It is starting up. This usually takes a few minutes, but can take over an hour if it must first make sure no other copy is running.',
   'out-of-gas': 'It is running but its wallet is out of tBNB, so it cannot trade.',
   offline:
     'Your order fills only if another trader joins the batch. If nobody does, your funds come back when the batch settles, and you can press "Settle batch" yourself.',

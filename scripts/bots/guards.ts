@@ -102,11 +102,17 @@ export async function waitForOtherBots({ url, instance, sleep, stopping, log, fe
   while (!stopping()) {
     const active = await gitHubRunActive(fetchFn);
     if (active === false) return;
-    if (active === undefined && now() - visibleAt > GITHUB_RUN_MAX_MS) return;
+    if (active === undefined && now() - visibleAt > GITHUB_RUN_MAX_MS) {
+      log('GitHub never answered, but any run from before this start has ended by now: going on');
+      return;
+    }
+    const latest = new Date(visibleAt + GITHUB_RUN_MAX_MS).toISOString().slice(11, 16);
     const why = active
-      ? 'a GitHub Actions run of the bot is in progress'
-      : 'GitHub did not say if a run is in progress';
-    if (why !== said) log(`waiting: ${why}`);
+      ? 'NOT TRADING YET: a GitHub Actions run of the bot is in progress. Asking again every 2 minutes until it ends.'
+      : "NOT TRADING YET: GitHub's API did not say whether a run of the bot is in progress (it can refuse a shared " +
+        `address like Railway's). Asking again every 2 minutes; without an answer, trading starts by about ${latest} UTC, ` +
+        '75 minutes after this check began. This is a safety wait, not a fault: no need to restart.';
+    if (why !== said) log(why);
     said = why;
     await sleep(120_000);
   }

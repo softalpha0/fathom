@@ -4,10 +4,10 @@
 export const BOT_ADDRESS = '0xc70480a285035C5B630561e2945b8F57749c80aC';
 
 /**
- * The always-on bot's /status address on Railway. Empty until it is set up: until then the site and `pnpm health`
- * look at the GitHub Actions runs instead.
+ * The always-on bot's /status address on Railway. If it is empty, the site and `pnpm health` look at the GitHub
+ * Actions runs instead.
  */
-export const BOT_STATUS_URL: string = '';
+export const BOT_STATUS_URL: string = 'https://fathom-bot-production-c8eeb2e3.up.railway.app/status';
 
 export const BOT_SERVICE = 'fathom-demo-bot';
 

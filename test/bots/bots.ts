@@ -172,8 +172,10 @@ void describe('demo bot', function () {
     assert.deepEqual(asked, ['bot.example', 'bot.example', ...Array<string>(3).fill('api.github.com')]);
   });
 
-  void it('if GitHub never answers, it waits as long as a run can last', async () => {
-    let clock = 0;
+  void it('if GitHub never answers, it waits as long as a run can last, and says until when', async () => {
+    let clock = Date.parse('2026-12-23T12:00:00Z');
+    const began = clock;
+    const logged: string[] = [];
     await waitForOtherBots({
       url: 'https://bot.example/status',
       instance: 'new',
@@ -182,14 +184,20 @@ void describe('demo bot', function () {
         return Promise.resolve();
       },
       stopping: () => false,
-      log: () => undefined,
+      log: (m) => {
+        logged.push(m);
+      },
       now: () => clock,
       fetchFn: (u) =>
         (u as string).includes('github')
           ? Promise.reject(new Error('down'))
           : Promise.resolve(json(live({ instance: 'new' }))),
     });
-    assert.ok(clock > 70 * 60_000, `waited ${clock / 60_000} min`);
+    const waited = (clock - began) / 60_000;
+    assert.ok(waited >= 75 && waited <= 78, `waited ${waited} min`);
+    assert.equal(logged.length, 2);
+    assert.match(logged[0], /NOT TRADING YET.*by about 13:15 UTC.*not a fault/);
+    assert.match(logged[1], /going on/);
   });
 
   void it('/status is read-only, readable from the browser, and has only the public fields', async () => {

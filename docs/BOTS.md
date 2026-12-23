@@ -58,7 +58,7 @@ Railway's own docs do not name every button, so a label may differ slightly from
 
 1. In Railway: **New Project → Empty Project**. In it, **New → Empty Service**. Name it `fathom-bot`. Don't connect the repository yet.
 2. **Settings → Networking → Public Networking → Generate Domain**. If it asks for a port: `8080`.
-3. Put that address, followed by `/status`, in `BOT_STATUS_URL` in [web/lib/bot-status.ts](../web/lib/bot-status.ts), and merge to `main`. From then on GitHub runs check it before they start.
+3. Put that address, followed by `/status`, in `BOT_STATUS_URL` in [web/lib/bot-status.ts](../web/lib/bot-status.ts) (done on 23 Dec 2026), and merge to `main`. From then on GitHub runs check it before they start.
 
 **Part 2: settings, before the first deploy.**
 
@@ -89,3 +89,5 @@ Railway's own docs do not name every button, so a label may differ slightly from
    /evidence/data/deployments/**
    ```
 9. Press **Deploy**. The log should show `bot 0xc704… always on`. A line that starts with `refusing to run:` says which setting is wrong; nothing was sent.
+
+**The first start.** The bot first waits for its own address to answer, then asks GitHub whether a run is in progress. If GitHub answers, it goes online within a few minutes. GitHub limits anonymous requests per address, and Railway's address may be shared, so GitHub can refuse. The log then says `NOT TRADING YET`, with the latest time trading will start: about 75 minutes after that check began, by when any earlier GitHub run has ended. The site shows "starting" meanwhile. Don't restart the service: the wait would begin again. The same can happen after any redeploy.
