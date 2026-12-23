@@ -349,7 +349,7 @@ void describe('demo bot', function () {
     'on SIGTERM the current transaction finishes and no other starts',
     { skip: process.platform === 'win32' && 'Windows has no SIGTERM; CI runs this on Linux' },
     async () => {
-      const child = spawn(process.execPath, ['test/bots/stop-child.ts']);
+      const child = spawn(process.execPath, ['test/bots/stop-child.ts', 'run']);
       let out = '';
       child.stdout.on('data', (d: Buffer) => {
         if (!out && d.toString().includes('sent 1')) child.kill('SIGTERM');
