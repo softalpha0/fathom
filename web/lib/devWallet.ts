@@ -2,10 +2,10 @@
 // browser extension. Its key is generated in this tab and kept in this browser's localStorage; it never leaves the browser and is
 // a throwaway testnet key. Production builds drop this module's body (NODE_ENV check).
 import type { Hex } from 'viem';
-import { createWalletClient, http } from 'viem';
+import { createWalletClient } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 
-import { chain, publicClient, RPC_URL } from './config';
+import { chain, publicClient, transport } from './config';
 
 export function installDevWallet() {
   if (process.env.NODE_ENV !== 'development') return;
@@ -16,7 +16,7 @@ export function installDevWallet() {
     localStorage.setItem('fathom-dev-key', key);
   }
   const account = privateKeyToAccount(key);
-  const wc = createWalletClient({ account, chain, transport: http(RPC_URL) });
+  const wc = createWalletClient({ account, chain, transport });
   const listeners: Record<string, ((...a: unknown[]) => void)[]> = {};
   const provider = {
     isFathomDevWallet: true,

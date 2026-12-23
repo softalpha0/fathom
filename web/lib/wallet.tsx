@@ -7,7 +7,7 @@ import type { Abi, Address, EIP1193Provider, Hex, WalletClient } from 'viem';
 import { createWalletClient, custom, numberToHex } from 'viem';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { chain, publicClient, RPC_URL } from './config';
+import { chain, publicClient, rpcProvider, rpcUrls } from './config';
 import { installDevWallet } from './devWallet';
 
 declare global {
@@ -68,7 +68,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
             chainId: id,
             chainName: 'BNB Smart Chain Testnet',
             nativeCurrency: { name: 'tBNB', symbol: 'tBNB', decimals: 18 },
-            rpcUrls: [RPC_URL],
+            // Wallets use the first one, so the RPC that answered this browser goes first.
+            rpcUrls: rpcUrls(),
             blockExplorerUrls: ['https://testnet.bscscan.com'],
           },
         ],
@@ -108,7 +109,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
             import('@zama-fhe/sdk/web'),
             import('@zama-fhe/sdk/chains'),
           ]);
-        const fheChain = { ...fheBscTestnet, network: RPC_URL };
+        const fheChain = { ...fheBscTestnet, network: rpcProvider };
         return new ZamaSDK(
           createConfig({
             chains: [fheChain],
