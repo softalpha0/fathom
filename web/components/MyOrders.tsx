@@ -9,6 +9,8 @@ import { decryptHandles } from '@/lib/fhe';
 import { type OrderView, readOrder, readOrdersOf } from '@/lib/market';
 import { useWallet } from '@/lib/wallet';
 
+import { Cipher } from './Cipher';
+import { Facts } from './Facts';
 import { Status } from './Status';
 import { useAction } from './useAction';
 
@@ -22,12 +24,14 @@ interface Clear {
 const status = (o: OrderView) =>
   o.cancelled ? 'cancelled' : o.batch.settled ? `settled at $${o.batch.price}` : 'waiting for the batch to settle';
 
+const isSet = (h: Hex) => BigInt(h) !== 0n;
+
 /** What the public counts say about a match. Known before decrypting, and to everyone. */
 function OtherSide({ o, closed }: { o: OrderView; closed: boolean }) {
   if (o.cancelled || o.batch.others > 0) return null;
   const them = o.isBuy ? 'seller' : 'buyer';
   return (
-    <div className="status" role="status">
+    <div className="status plain" role="status">
       {o.batch.settled ? (
         <>
           <b>Nobody was on the other side.</b> Batch {o.batchId.toString()} had no {them}, so this order did not fill
@@ -37,7 +41,7 @@ function OtherSide({ o, closed }: { o: OrderView; closed: boolean }) {
         <>
           <b>Nobody was on the other side.</b> Batch {o.batchId.toString()} closed with no {them}, so this order will
           not fill. The funds it locked come back when the batch settles: anyone can press &quot;Settle batch{' '}
-          {o.batchId.toString()}&quot; above.
+          {o.batchId.toString()}&quot;.
         </>
       ) : (
         <>
@@ -147,107 +151,110 @@ export function MyOrders({
   };
 
   return (
-    <section className="card">
-      <h2>My orders</h2>
+    <section>
+      <h2 className="label">My orders</h2>
       {!orders ? (
         <p className="muted">Loading…</p>
-      ) : orders.length === 0 ? (
+      ) : !o ? (
         <p className="muted">No orders yet from this wallet.</p>
       ) : (
         <>
-          <div className="row">
-            <select value={selected?.toString()} onChange={(e) => setSelected(BigInt(e.target.value))}>
-              {orders.map((x) => (
-                <option key={x.id.toString()} value={x.id.toString()}>
-                  Order {x.id.toString()}: {x.isBuy ? 'buy' : 'sell'}, batch {x.batchId.toString()}, {status(x)}
-                </option>
-              ))}
-            </select>
-          </div>
-          {o && <OtherSide o={o} closed={openBatch !== undefined && o.batchId < openBatch} />}
-          {o && (
-            <div className="grid2" style={{ marginTop: 12 }}>
-              <div className="card pub" style={{ margin: 0 }}>
-                <h3>What the public sees</h3>
-                <dl className="kv small">
-                  <dt>Trader</dt>
-                  <dd className="mono">
-                    <a href={addressUrl(o.trader)}>{short(o.trader)}</a>
-                  </dd>
-                  <dt>Side</dt>
-                  <dd>{o.isBuy ? 'buy' : 'sell'}</dd>
-                  <dt>Batch</dt>
-                  <dd>
-                    {o.batchId.toString()}, {status(o)}
-                  </dd>
-                  <dt>Size</dt>
-                  <dd className="mono">{o.handles.size}</dd>
-                  <dt>Limit</dt>
-                  <dd className="mono">{o.handles.limit}</dd>
-                  <dt>Locked</dt>
-                  <dd className="mono">{o.handles.locked}</dd>
-                  <dt>Fill</dt>
-                  <dd className="mono">{BigInt(o.handles.fill) === 0n ? '(not written yet)' : o.handles.fill}</dd>
-                </dl>
-                <p className="small muted">
-                  These are ciphertext handles: pointers to encrypted values. They are what{' '}
+          <h3 aria-live="polite">
+            Order {o.id.toString()}, {o.isBuy ? 'buy' : 'sell'}, {status(o)}
+          </h3>
+          <label htmlFor="order" className="sr">
+            Show another order
+          </label>
+          <select id="order" value={selected?.toString()} onChange={(e) => setSelected(BigInt(e.target.value))}>
+            {orders.map((x) => (
+              <option key={x.id.toString()} value={x.id.toString()}>
+                Order {x.id.toString()}: {x.isBuy ? 'buy' : 'sell'}, batch {x.batchId.toString()}, {status(x)}
+              </option>
+            ))}
+          </select>
+          <OtherSide o={o} closed={openBatch !== undefined && o.batchId < openBatch} />
+          <div className="two compact">
+            <div className="public">
+              <h4 className="label">What the public sees</h4>
+              <Facts
+                rows={[
+                  [
+                    'Trader',
+                    <a key="trader" className="mono" href={addressUrl(o.trader)}>
+                      {short(o.trader)}
+                    </a>,
+                  ],
+                  ['Side', o.isBuy ? 'buy' : 'sell'],
+                  ['Batch', `${o.batchId}, ${status(o)}`],
+                  ['Size', <Cipher key="size" handle={o.handles.size} />],
+                  ['Limit', <Cipher key="limit" handle={o.handles.limit} />],
+                  ['Locked', <Cipher key="locked" handle={o.handles.locked} />],
+                  [
+                    'Fill',
+                    isSet(o.handles.fill) ? (
+                      <Cipher key="fill" handle={o.handles.fill} />
+                    ) : o.cancelled ? (
+                      'none, order cancelled'
+                    ) : (
+                      '(not written yet)'
+                    ),
+                  ],
+                ]}
+              />
+              <details className="more small muted">
+                <summary>What are these blocks?</summary>
+                <p>
+                  Ciphertext handles: pointers to encrypted values. They are what{' '}
                   <code>orderHandles({o.id.toString()})</code> returns to anyone, and all a block explorer shows.
                 </p>
-              </div>
-              <div className="card you" style={{ margin: 0 }}>
-                <h3>What you see</h3>
-                {c ? (
-                  <dl className="kv small">
-                    <dt>Side</dt>
-                    <dd>{o.isBuy ? 'buy' : 'sell'}</dd>
-                    <dt>Size</dt>
-                    <dd>
-                      {fmt(c.size)} {TOKENS.base.symbol}
-                      {c.size === 0n && ' (0: below the minimum or not covered by your balance)'}
-                    </dd>
-                    <dt>Limit</dt>
-                    <dd>
-                      {o.isBuy ? 'pay at most ' : 'sell for at least '}
-                      {limitPrice(o, c.limit)}
-                    </dd>
-                    <dt>Locked</dt>
-                    <dd>
-                      {fmt(c.locked)} {o.isBuy ? TOKENS.quote.symbol : TOKENS.base.symbol}
-                    </dd>
-                    <dt>Fill</dt>
-                    <dd>
-                      {c.fill === undefined
-                        ? o.cancelled
-                          ? 'none (cancelled)'
-                          : 'not settled yet'
-                        : `${fmt(c.fill)} ${TOKENS.base.symbol} at $${o.batch.price} = ${fmt(c.fill * o.batch.price)} ${TOKENS.quote.symbol}`}
-                    </dd>
-                  </dl>
-                ) : (
-                  <p className="small muted">Hidden until you decrypt. Only this wallet can.</p>
-                )}
-                {c?.fill === 0n && c.size > 0n && o.batch.others > 0 && (
-                  <p className="small muted">
-                    There were orders on the other side, but none matched yours: the batch price was outside
-                    someone&apos;s limit, or earlier orders took the volume. Your funds are back in your encrypted
-                    balance.
-                  </p>
-                )}
-                <div className="row" style={{ marginTop: 8 }}>
-                  <button onClick={() => decrypt(o)} disabled={reveal.busy}>
-                    {reveal.busy ? 'Decrypting…' : 'Decrypt'}
-                  </button>
-                  {!o.cancelled && !o.batch.settled && (
-                    <button className="secondary" onClick={() => cancel(o)} disabled={act.busy}>
-                      Cancel order
-                    </button>
-                  )}
-                </div>
-                <Status s={reveal} />
-                <Status s={act} />
-              </div>
+              </details>
             </div>
-          )}
+            <div className="owner">
+              <h4 className="label">What you see</h4>
+              {c ? (
+                <Facts
+                  rows={[
+                    ['Side', o.isBuy ? 'buy' : 'sell'],
+                    [
+                      'Size',
+                      `${fmt(c.size)} ${TOKENS.base.symbol}${c.size === 0n ? ' (0: below the minimum or not covered by your balance)' : ''}`,
+                    ],
+                    ['Limit', `${o.isBuy ? 'pay at most' : 'sell for at least'} ${limitPrice(o, c.limit)}`],
+                    ['Locked', `${fmt(c.locked)} ${o.isBuy ? TOKENS.quote.symbol : TOKENS.base.symbol}`],
+                    [
+                      'Fill',
+                      c.fill !== undefined
+                        ? `${fmt(c.fill)} ${TOKENS.base.symbol} at $${o.batch.price} = ${fmt(c.fill * o.batch.price)} ${TOKENS.quote.symbol}`
+                        : o.cancelled
+                          ? 'none, order cancelled'
+                          : 'not settled yet',
+                    ],
+                  ]}
+                />
+              ) : (
+                <p className="small muted">Hidden until you decrypt. Only this wallet can.</p>
+              )}
+              {c?.fill === 0n && c.size > 0n && o.batch.others > 0 && (
+                <p className="small muted">
+                  There were orders on the other side, but none matched yours: the batch price was outside
+                  someone&apos;s limit, or earlier orders took the volume. Your funds are back in your encrypted
+                  balance.
+                </p>
+              )}
+              <div className="stack">
+                <button onClick={() => decrypt(o)} disabled={reveal.busy}>
+                  {reveal.busy ? 'Decrypting…' : 'Decrypt'}
+                </button>
+                {!o.cancelled && !o.batch.settled && (
+                  <button className="secondary" onClick={() => cancel(o)} disabled={act.busy}>
+                    Cancel order
+                  </button>
+                )}
+              </div>
+              <Status s={reveal} />
+              <Status s={act} />
+            </div>
+          </div>
         </>
       )}
     </section>

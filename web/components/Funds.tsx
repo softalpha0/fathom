@@ -18,6 +18,7 @@ import {
 import { decryptHandles, encryptValues } from '@/lib/fhe';
 import { useWallet } from '@/lib/wallet';
 
+import { Cipher } from './Cipher';
 import { Status } from './Status';
 import { useAction } from './useAction';
 
@@ -113,8 +114,8 @@ export function Funds({ refreshKey, onChange }: { refreshKey: number; onChange: 
     });
 
   return (
-    <section className="card">
-      <h2>Your encrypted balance</h2>
+    <section id="balance">
+      <h2 className="label">Your encrypted balance</h2>
       <p className="small muted">
         Stored in the vault as ciphertext. Only you (and auditors you choose) can decrypt it. Test tokens, no value.
       </p>
@@ -129,32 +130,39 @@ export function Funds({ refreshKey, onChange }: { refreshKey: number; onChange: 
         <tbody>
           {ASSETS.map((a) => (
             <tr key={a}>
-              <td>{TOKENS[a].symbol}</td>
-              <td className="mono small">{handles ? `${handles[a].slice(0, 18)}…` : '…'}</td>
-              <td>{clear[a] !== undefined ? fmt(clear[a]) : <span className="muted">hidden</span>}</td>
+              <th scope="row">{TOKENS[a].symbol}</th>
+              <td>
+                {!handles ? (
+                  '…'
+                ) : BigInt(handles[a]) === 0n ? (
+                  <span className="muted">nothing yet</span>
+                ) : (
+                  <Cipher handle={handles[a]} />
+                )}
+              </td>
+              <td>{clear[a] !== undefined ? <b>{fmt(clear[a])}</b> : <span className="muted">hidden</span>}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <div className="row" style={{ marginTop: 8 }}>
-        <button className="secondary" onClick={decrypt} disabled={reveal.busy || !handles}>
-          {reveal.busy ? 'Decrypting…' : 'Decrypt my balance'}
-        </button>
-      </div>
+      <button className="secondary" onClick={decrypt} disabled={reveal.busy || !handles}>
+        {reveal.busy ? 'Decrypting…' : 'Decrypt my balance'}
+      </button>
       <Status s={reveal} />
 
-      <div className="seg" style={{ marginTop: 16 }}>
-        <button className={mode === 'deposit' ? 'on' : ''} onClick={() => setMode('deposit')}>
+      <div className="seg" role="group" aria-label="Deposit or withdraw">
+        <button aria-pressed={mode === 'deposit'} onClick={() => setMode('deposit')}>
           Get test tokens + deposit
         </button>
-        <button className={mode === 'withdraw' ? 'on' : ''} onClick={() => setMode('withdraw')}>
+        <button aria-pressed={mode === 'withdraw'} onClick={() => setMode('withdraw')}>
           Withdraw
         </button>
       </div>
-      <div className="row">
+      <div className="fields">
         <div>
-          <label>Token</label>
+          <label htmlFor="token">Token</label>
           <select
+            id="token"
             value={asset}
             onChange={(e) => {
               const a = e.target.value as Asset;
@@ -170,8 +178,8 @@ export function Funds({ refreshKey, onChange }: { refreshKey: number; onChange: 
           </select>
         </div>
         <div>
-          <label>Amount</label>
-          <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <label htmlFor="amount">Amount</label>
+          <input id="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </div>
       </div>
       <p className="small muted">

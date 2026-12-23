@@ -4,18 +4,22 @@ import { useEffect, useState } from 'react';
 import { formatEther } from 'viem';
 
 import { BatchPanel, useBatch } from '@/components/Batch';
-import { BotStatus } from '@/components/BotStatus';
+import { BotStatus, BotTag, useBot } from '@/components/BotStatus';
+import { ConnectStep } from '@/components/ConnectStep';
 import { Funds } from '@/components/Funds';
 import { MyOrders } from '@/components/MyOrders';
 import { OrderForm } from '@/components/OrderForm';
 import { chain, FAUCET_URL, publicClient } from '@/lib/config';
 import { useWallet } from '@/lib/wallet';
 
+const LOW_GAS = 5_000_000_000_000_000n; // 0.005 tBNB
+
 export default function Trade() {
-  const { account, chainId, hasWallet, connect, switchChain } = useWallet();
+  const { account, chainId } = useWallet();
   const [refreshKey, setRefreshKey] = useState(0);
   const refresh = () => setRefreshKey((k) => k + 1);
   const batch = useBatch(refreshKey);
+  const bot = useBot();
   const [tbnb, setTbnb] = useState<bigint>();
   const [placed, setPlaced] = useState<{ by: string; id: bigint }>();
 
@@ -24,69 +28,77 @@ export default function Trade() {
   }, [account, refreshKey]);
 
   const ready = account && chainId === chain.id;
+  const gas = tbnb !== undefined && `${Number(formatEther(tbnb)).toFixed(4)} tBNB`;
   return (
-    <main>
-      <h1>Trade</h1>
-      <p className="lead">
-        BNB against USD in 5-minute batches, on BSC testnet with test tokens.{' '}
-        <span className="tag sim">test tokens, no value</span>
-        <span className="tag live">live on BSC testnet</span>
-      </p>
-
-      {!ready && (
-        <section className="card">
-          <h2>1. Connect</h2>
-          {!hasWallet ? (
-            <p>
-              No browser wallet found. On a phone, open this page inside your wallet app&apos;s browser (MetaMask,
-              Trust, OKX, Rabby). On a computer, install MetaMask.
-            </p>
-          ) : !account ? (
-            <button onClick={() => void connect()}>Connect wallet</button>
-          ) : (
-            <button onClick={() => void switchChain()}>Switch to BSC testnet</button>
-          )}
-        </section>
-      )}
+    <main className="wrap">
+      <div className="title">
+        <div>
+          <h1>BNB / USD</h1>
+          <p className="muted">BNB against USD in 5-minute batches, on BSC testnet with test tokens.</p>
+        </div>
+        <div className="tags">
+          <span className="tag">Test tokens, no value</span>
+          <span className="tag">BSC testnet</span>
+          <BotTag bot={bot} />
+        </div>
+      </div>
 
       {ready && tbnb !== undefined && (
-        <section className="card">
-          <h2>Gas</h2>
-          <p>
-            You have <b>{Number(formatEther(tbnb)).toFixed(4)} tBNB</b> for gas.{' '}
-            {tbnb < 5_000_000_000_000_000n ? (
+        <p className={tbnb < LOW_GAS ? 'gas low' : 'gas'} role="status">
+          <span className="label">Gas</span>
+          <span>
+            {tbnb < LOW_GAS ? (
               <>
-                That may not be enough: get free tBNB from the <a href={FAUCET_URL}>BNB Chain testnet faucet</a>, then
-                reload.
+                <b>Low gas:</b> you have {gas}. That may not be enough: get free tBNB from the{' '}
+                <a href={FAUCET_URL}>BNB Chain testnet faucet</a>, then reload.
               </>
             ) : (
-              'Enough for a deposit, an order and a settle.'
+              <>
+                You have <b>{gas}</b> for gas. Enough for a deposit, an order and a settle.
+              </>
             )}
-          </p>
-        </section>
+          </span>
+        </p>
       )}
 
-      {ready && <Funds refreshKey={refreshKey} onChange={refresh} />}
-      <BatchPanel state={batch} onChange={refresh} />
-      <BotStatus />
-      {ready && (
-        <OrderForm
-          batch={batch.batch}
-          left={batch.left}
-          onPlaced={(id) => {
-            if (id !== undefined) setPlaced({ by: account, id });
-            refresh();
-          }}
-        />
-      )}
-      {ready && (
-        <MyOrders
-          key={account}
-          refreshKey={refreshKey}
-          placed={placed?.by === account ? placed.id : undefined}
-          openBatch={batch.batch?.id}
-          onChange={refresh}
-        />
+      {/* In the order a phone shows them. On a wide screen the batch is on the left and the order form on the right. */}
+      {ready ? (
+        <div className="desk">
+          <div className="d-form">
+            <OrderForm
+              batch={batch.batch}
+              left={batch.left}
+              onPlaced={(id) => {
+                if (id !== undefined) setPlaced({ by: account, id });
+                refresh();
+              }}
+            />
+          </div>
+          <div className="d-mine">
+            <MyOrders
+              key={account}
+              refreshKey={refreshKey}
+              placed={placed?.by === account ? placed.id : undefined}
+              openBatch={batch.batch?.id}
+              onChange={refresh}
+            />
+            <Funds refreshKey={refreshKey} onChange={refresh} />
+          </div>
+          <div className="d-batch">
+            <BatchPanel state={batch} onChange={refresh} />
+            <BotStatus bot={bot} />
+          </div>
+        </div>
+      ) : (
+        <div className="desk guest">
+          <div className="d-form">
+            <ConnectStep />
+          </div>
+          <div className="d-batch">
+            <BatchPanel state={batch} onChange={refresh} />
+            <BotStatus bot={bot} />
+          </div>
+        </div>
       )}
     </main>
   );

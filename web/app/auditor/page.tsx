@@ -2,8 +2,9 @@
 
 import type { Address } from 'viem';
 import { isAddress } from 'viem';
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 
+import { Facts } from '@/components/Facts';
 import { Status } from '@/components/Status';
 import { useAction } from '@/components/useAction';
 import { addressUrl, chain, publicClient, REPO_URL, short, VAULT, vaultAbi } from '@/lib/config';
@@ -51,73 +52,93 @@ export default function Auditor() {
     });
 
   return (
-    <main>
-      <h1>Auditor access</h1>
-      <p className="lead">
-        Let an accountant, a fund admin or a regulator see your numbers, without letting them trade.
-      </p>
+    <main className="wrap">
+      <div className="title">
+        <div>
+          <h1>Auditor access</h1>
+          <p className="muted">
+            Let an accountant, a fund admin or a regulator see your numbers, without letting them trade.
+          </p>
+        </div>
+        <div className="tags">
+          <span className="tag">Test tokens, no value</span>
+          <span className="tag">BSC testnet</span>
+        </div>
+      </div>
 
-      <section className="card">
-        <h2>What an auditor can and can&apos;t do</h2>
-        <ul>
-          <li>
-            <b>Can</b> decrypt your vault balances and your fills, from the moment you grant access.
-          </li>
-          <li>
-            <b>Can&apos;t</b> see your order sizes, limits or locked amounts.
-          </li>
-          <li>
-            <b>Can&apos;t</b> move anything: withdraw, place or cancel orders all act only on the caller&apos;s own
-            account. Tested on BSC testnet as attack 10 (
-            <a href={`${REPO_URL}/blob/main/test/attacks/10-auditor-withdraw.ts`}>test</a>,{' '}
-            <a href={`${REPO_URL}/blob/main/docs/JUDGES.md`}>transactions</a>).
-          </li>
-          <li>
-            <b>Revoking</b> stops access to every value written after it. Values they could already read stay readable
-            to them: an FHE access grant can&apos;t be taken back.
-          </li>
-          <li>Up to 3 auditors per trader.</li>
-        </ul>
-      </section>
+      <div className="two page">
+        <section>
+          <h2 className="label">What an auditor can and can&apos;t do</h2>
+          <Facts
+            rows={[
+              ['Can', 'decrypt your vault balances and your fills, from the moment you grant access.'],
+              ["Can't see", 'your order sizes, limits or locked amounts.'],
+              [
+                "Can't move",
+                <Fragment key="move">
+                  anything: withdraw, place or cancel orders all act only on the caller&apos;s own account. Tested on
+                  BSC testnet as attack 10 (
+                  <a href={`${REPO_URL}/blob/main/test/attacks/10-auditor-withdraw.ts`}>test</a>,{' '}
+                  <a href={`${REPO_URL}/blob/main/docs/JUDGES.md`}>transactions</a>).
+                </Fragment>,
+              ],
+              [
+                'Revoking',
+                "stops access to every value written after it. Values they could already read stay readable to them: an FHE access grant can't be taken back.",
+              ],
+              ['Limit', 'up to 3 auditors per trader.'],
+            ]}
+          />
+        </section>
 
-      {account && chainId === chain.id ? (
-        <section className="card">
-          <h2>Your auditors</h2>
-          {!auditors ? (
-            <p className="muted">Loading…</p>
-          ) : auditors.length === 0 ? (
-            <p className="muted">None.</p>
-          ) : (
-            <table>
-              <tbody>
-                {auditors.map((a) => (
-                  <tr key={a}>
-                    <td className="mono">
-                      <a href={addressUrl(a)}>{a}</a>
-                    </td>
-                    <td>
-                      <button className="secondary" onClick={() => revoke(a)} disabled={act.busy}>
+        <section>
+          <h2 className="label">Your auditors</h2>
+          {account && chainId === chain.id ? (
+            <>
+              {!auditors ? (
+                <p className="muted">Loading…</p>
+              ) : auditors.length === 0 ? (
+                <p className="muted">None.</p>
+              ) : (
+                <ul className="auditors">
+                  {auditors.map((a) => (
+                    <li key={a}>
+                      <a className="mono" href={addressUrl(a)}>
+                        {a}
+                      </a>
+                      <button
+                        className="secondary"
+                        onClick={() => revoke(a)}
+                        disabled={act.busy}
+                        aria-label={`Revoke ${short(a)}`}
+                      >
                         Revoke
                       </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <label htmlFor="auditor">Auditor address</label>
+              <input
+                id="auditor"
+                className="mono"
+                placeholder="0x…"
+                autoComplete="off"
+                spellCheck={false}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+              />
+              <button className="btn arrow" onClick={grant} disabled={act.busy || (auditors?.length ?? 0) >= 3}>
+                Grant
+              </button>
+              <Status s={act} />
+              <p className="small muted">The vault is {short(VAULT)}. The list of your auditors is public.</p>
+            </>
+          ) : (
+            <p>Connect your wallet on BSC testnet (button at the top) to manage auditors.</p>
           )}
-          <label>Auditor address</label>
-          <div className="row">
-            <input placeholder="0x…" value={input} onChange={(e) => setInput(e.target.value)} />
-            <button onClick={grant} disabled={act.busy || (auditors?.length ?? 0) >= 3} style={{ flex: '0 0 auto' }}>
-              Grant
-            </button>
-          </div>
-          <Status s={act} />
-          <p className="small muted">The vault is {short(VAULT)}. The list of your auditors is public.</p>
         </section>
-      ) : (
-        <section className="card">Connect your wallet on BSC testnet (button at the top) to manage auditors.</section>
-      )}
+      </div>
     </main>
   );
 }

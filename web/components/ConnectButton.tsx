@@ -14,22 +14,18 @@ export function ConnectButton() {
       setErr((e as { shortMessage?: string; message: string }).shortMessage ?? (e as Error).message),
     );
   };
-  if (!account)
+  if (!account || chainId !== chain.id)
     return (
-      <span>
-        <button onClick={run(connect)}>Connect wallet</button>
-        {err && (
-          <span className="small" style={{ color: 'var(--bad)', marginLeft: 8 }}>
-            {err}
-          </span>
+      <span className="connect">
+        {account ? (
+          <button onClick={run(switchChain)} title="Fathom runs on BSC testnet">
+            Switch to BSC testnet
+          </button>
+        ) : (
+          <button onClick={run(connect)}>Connect wallet</button>
         )}
+        {err && <span role="alert">{err}</span>}
       </span>
-    );
-  if (chainId !== chain.id)
-    return (
-      <button onClick={run(switchChain)} title="Fathom runs on BSC testnet">
-        Switch to BSC testnet
-      </button>
     );
   return <span className="tag live mono">{short(account, 4)}</span>;
 }
