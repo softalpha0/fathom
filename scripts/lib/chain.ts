@@ -10,6 +10,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { bscTestnet } from 'viem/chains';
 
 import { PRIMARY_RPC, rpcFallback } from '../../web/lib/rpc.ts';
+import { sendGate } from './send-gate.ts';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 
@@ -23,7 +24,9 @@ export const CUSDC_MOCK = '0xbD875FBC6048461f703691793049Da082CeF9e78';
 export const USDC_MOCK = '0xF468c93b4F9c5Fc72698d0674B7C5c61ceD124DC';
 
 // Waits 1, 2, 4 ... 32 s between tries: about a minute of lost connection does not end a run.
-const transport = http(RPC_URL, { retryCount: 6, retryDelay: 1000, timeout: 60_000 });
+const sendTransport = (fetchFn?: typeof fetch) =>
+  http(RPC_URL, { retryCount: 6, retryDelay: 1000, timeout: 60_000, fetchFn });
+const transport = sendTransport();
 // Reads fall back to a second RPC when this one does not answer (some networks block port 8545). Transactions are
 // sent through RPC_URL only.
 const readTransport = http(RPC_URL, {
@@ -71,7 +74,7 @@ export function envKey(envVar: string): Hex {
 }
 
 /** Connects a wallet for a key held in memory only. The key is never printed. */
-export async function connectKey(key: Hex, opts: { allowEmpty?: boolean } = {}) {
+export async function connectKey(key: Hex, opts: { allowEmpty?: boolean; maySend?: () => boolean } = {}) {
   const chainId = await publicClient.getChainId();
   if (chainId !== 97) throw new Error(`Refusing to run: RPC is chain ${chainId}, expected BSC testnet (97).`);
   const account = privateKeyToAccount(key);
@@ -79,7 +82,11 @@ export async function connectKey(key: Hex, opts: { allowEmpty?: boolean } = {}) 
   console.log(`wallet ${account.address}, ${Number(balance) / 1e18} tBNB`);
   if (balance === 0n && !opts.allowEmpty)
     throw new Error('Wallet has no tBNB. Fund it from a BSC testnet faucet first.');
-  const walletClient = createWalletClient({ account, chain: bscTestnet, transport });
+  const walletClient = createWalletClient({
+    account,
+    chain: bscTestnet,
+    transport: opts.maySend ? sendTransport(sendGate(opts.maySend)) : transport,
+  });
   const sdk = new ZamaSDK(
     createConfig({
       chains: [zamaChain],

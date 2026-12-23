@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,7 +12,9 @@ import { describe, it } from 'node:test';
 import { alwaysOnBot, railwayProblems, waitForOtherBots, walletProblem } from '../../scripts/bots/guards.ts';
 import { lifecycle, Stopping } from '../../scripts/bots/lifecycle.ts';
 import { acquireLock } from '../../scripts/bots/lock.ts';
+import { OTHER_BOT_MAX_MS, PASS_MS, SEND_MS } from '../../scripts/bots/pass-limit.ts';
 import { serveStatus } from '../../scripts/bots/status.ts';
+import { sendGate } from '../../scripts/lib/send-gate.ts';
 import { BOT_ADDRESS, BOT_SERVICE, type BotReport, isPolling } from '../../web/lib/bot-status.ts';
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -40,6 +43,7 @@ const live = (over: Partial<BotReport> = {}): BotReport => ({
 });
 const json = (x: unknown) => new Response(JSON.stringify(x));
 const runs = (...status: string[]) => json({ workflow_runs: status.map((s) => ({ status: s })) });
+const nothingPending = () => Promise.resolve(false);
 const inDir = async (f: (dir: string) => Promise<void>) => {
   const dir = mkdtempSync(join(tmpdir(), 'fathom-bot-'));
   try {
@@ -162,6 +166,7 @@ void describe('demo bot', function () {
       sleep: () => Promise.resolve(),
       stopping: () => false,
       log: () => undefined,
+      inFlight: nothingPending,
       fetchFn: (u) => {
         asked.push(new URL(u).host);
         const next = answers.shift();
@@ -172,7 +177,7 @@ void describe('demo bot', function () {
     assert.deepEqual(asked, ['bot.example', 'bot.example', ...Array<string>(3).fill('api.github.com')]);
   });
 
-  void it('if GitHub never answers, it waits as long as a run can last, and says until when', async () => {
+  void it('if GitHub never answers, it waits as long as another bot can act, and says until when', async () => {
     let clock = Date.parse('2026-12-23T12:00:00Z');
     const began = clock;
     const logged: string[] = [];
@@ -188,16 +193,130 @@ void describe('demo bot', function () {
         logged.push(m);
       },
       now: () => clock,
+      inFlight: nothingPending,
       fetchFn: (u) =>
         (u as string).includes('github')
           ? Promise.reject(new Error('down'))
           : Promise.resolve(json(live({ instance: 'new' }))),
     });
     const waited = (clock - began) / 60_000;
-    assert.ok(waited >= 75 && waited <= 78, `waited ${waited} min`);
+    assert.ok(waited >= 7 && waited <= 8, `waited ${waited} min`);
     assert.equal(logged.length, 2);
-    assert.match(logged[0], /NOT TRADING YET.*by about 13:15 UTC.*not a fault/);
+    assert.match(logged[0], /NOT TRADING YET.*by about 12:07 UTC, 7 minutes after.*not a fault/);
     assert.match(logged[1], /going on/);
+  });
+
+  void it('the time limits: no sending, then no process, then a margin, all within 10 minutes', () => {
+    assert.ok(SEND_MS + 60_000 <= PASS_MS);
+    assert.ok(PASS_MS + 60_000 <= OTHER_BOT_MAX_MS);
+    assert.ok(OTHER_BOT_MAX_MS <= 10 * 60_000);
+  });
+
+  void it('it does not trade while a transaction of its wallet is pending, or if that is not known', async () => {
+    const answers = [() => Promise.resolve(true), () => Promise.reject(new Error('RPC down')), nothingPending];
+    await waitForOtherBots({
+      url: 'https://bot.example/status',
+      instance: 'new',
+      sleep: () => Promise.resolve(),
+      stopping: () => false,
+      log: () => undefined,
+      inFlight: () => (answers.shift() ?? (() => Promise.reject(new Error('asked too often'))))(),
+      fetchFn: (u) => Promise.resolve((u as string).includes('github') ? runs() : json(live({ instance: 'new' }))),
+    });
+    assert.equal(answers.length, 0);
+  });
+
+  void it('a transaction still being prepared when the time is up is not broadcast; reads go on', async () => {
+    let may = true;
+    const seen: string[] = [];
+    const gated = sendGate(
+      () => may,
+      (_, init) => {
+        seen.push(init?.body as string);
+        return Promise.resolve(json({}));
+      },
+    );
+    const call = (method: string) => gated('https://rpc.example', { method: 'POST', body: JSON.stringify({ method }) });
+    await call('eth_sendRawTransaction');
+    may = false;
+    await assert.rejects(call('eth_sendRawTransaction'), /may not send/);
+    await call('eth_getTransactionReceipt');
+    assert.equal(seen.length, 2);
+  });
+
+  // Both real halves against each other, with GitHub's API down: a GitHub run in its own process that saw no
+  // always-on bot, and an always-on bot that appears in the middle of that run's pass. Times are 1/100 of the real ones.
+  void it('two bots never trade at once, however long a GitHub run hangs', async () => {
+    const scale = 100;
+    const [sendMs, passMs, maxMs] = [SEND_MS / scale, PASS_MS / scale, OTHER_BOT_MAX_MS / scale];
+    const overlapFree = async (confirmMs: number, appearsAfter: number) => {
+      let up = false;
+      const server = createServer((_, res) => {
+        if (up) res.end(JSON.stringify(live({ instance: 'railway' })));
+        else res.writeHead(404, { 'x-railway-fallback': 'true' }).end();
+      });
+      await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+      const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/status`;
+      const args = ['test/bots/pass-child.ts', url, confirmMs, sendMs, passMs].map(String);
+      const child = spawn(process.execPath, args);
+      let out = '';
+      const first = new Promise<void>((r) => {
+        child.stdout.on('data', (d: Buffer) => {
+          out += d.toString();
+          r();
+        });
+      });
+      let exitedAt = Infinity;
+      const exited = new Promise<void>((r) => {
+        child.on('exit', () => {
+          exitedAt = Date.now();
+          r();
+        });
+      });
+      try {
+        await first; // the GitHub run has sent something
+        await sleep(appearsAfter);
+        up = true;
+        await waitForOtherBots({
+          url,
+          instance: 'railway',
+          sleep: (ms) => sleep(ms / scale),
+          stopping: () => false,
+          log: () => undefined,
+          inFlight: nothingPending,
+          maxMs,
+          fetchFn: (u, init) =>
+            (u as string).includes('github') ? Promise.reject(new Error('down')) : fetch(u, init),
+        });
+        const startsAt = Date.now();
+        const name = `confirmation ${confirmMs} ms, appears after ${appearsAfter} ms`;
+        assert.ok(exitedAt <= startsAt, `${name}: the GitHub run was still there\n${out}`);
+        const last = Math.max(
+          ...out
+            .trim()
+            .split('\n')
+            .map((l) => Number(l.split(' ')[0])),
+        );
+        assert.ok(last < startsAt, `${name}: it acted at ${last}, the other started at ${startsAt}`);
+        return out;
+      } finally {
+        child.kill();
+        await exited;
+        server.closeAllConnections();
+        server.close();
+      }
+    };
+    const HANGS = 60_000;
+    // The later it appears in the pass, the sooner a hung run must be gone; the earliest is the hardest case.
+    const [quick, slow, hung] = await Promise.all([
+      overlapFree(20, 100),
+      overlapFree(700, 0),
+      overlapFree(HANGS, 0),
+      overlapFree(HANGS, 1_400),
+    ]);
+    assert.match(quick, /left/);
+    assert.match(slow, /refused[^]*left/); // it stopped sending first, then saw the other bot
+    assert.match(hung, /^\d+ sent\n\d+ expired\n$/);
   });
 
   void it('/status is read-only, readable from the browser, and has only the public fields', async () => {

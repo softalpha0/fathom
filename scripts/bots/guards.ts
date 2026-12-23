@@ -3,12 +3,12 @@
 // Railway and GitHub Actions can't share a lock file, so each announces itself before it looks for the other:
 //   - the Railway bot's /status is public before it asks GitHub whether a run is in progress;
 //   - a GitHub run is listed as in progress before it asks /status.
-// Whichever starts second sees the first. A GitHub run also asks again on every poll, and leaves if Railway is up.
+// Whichever starts second sees the first. A GitHub run also asks again on every poll, leaves if Railway is up, and
+// can't act on one answer for longer than pass-limit.ts allows.
 import { BOT_ADDRESS, BOT_STATUS_URL, isBotReport } from '../../web/lib/bot-status.ts';
+import { OTHER_BOT_MAX_MS } from './pass-limit.ts';
 
 const RUNS_URL = 'https://api.github.com/repos/softalpha0/fathom/actions/workflows/bots.yml/runs?per_page=10';
-/** bots.yml ends a run after 70 minutes, so an unseen one is over by now. */
-export const GITHUB_RUN_MAX_MS = 75 * 60_000;
 export const MIN_DRAINING_SECONDS = 180;
 
 type Fetch = typeof fetch;
@@ -80,16 +80,41 @@ interface WaitOptions {
   sleep: (ms: number) => Promise<void>;
   stopping: () => boolean;
   log: (msg: string) => void;
+  /** Does the wallet have a transaction that is sent but not yet in a block? */
+  inFlight: () => Promise<boolean>;
   fetchFn?: Fetch;
   now?: () => number;
+  /** Shorter, for tests. */
+  maxMs?: number;
 }
 
 /**
  * The always-on bot's half of the check. First its own /status must be what the public address answers; from then on
- * no GitHub run can start trading. Then any run already in progress must end. If GitHub does not answer, waits as long
- * as a run can last.
+ * no GitHub run can start trading. Then any run already in progress must end. If GitHub does not answer, waits until
+ * a run that had not seen this bot yet must have exited (pass-limit.ts). Last, nothing the wallet sent may be pending.
  */
-export async function waitForOtherBots({ url, instance, sleep, stopping, log, fetchFn, now = Date.now }: WaitOptions) {
+export async function waitForOtherBots(o: WaitOptions) {
+  await waitForOtherRuns(o);
+  let said = false;
+  while (!o.stopping()) {
+    // If the RPC does not answer, that is not a no.
+    if (!(await o.inFlight().catch(() => true))) return;
+    if (!said) o.log('NOT TRADING YET: waiting until no transaction of this wallet is pending');
+    said = true;
+    await o.sleep(10_000);
+  }
+}
+
+async function waitForOtherRuns({
+  url,
+  instance,
+  sleep,
+  stopping,
+  log,
+  fetchFn,
+  now = Date.now,
+  maxMs = OTHER_BOT_MAX_MS,
+}: WaitOptions) {
   let said = '';
   while (!stopping()) {
     const seen = await alwaysOnBot(url, fetchFn);
@@ -102,18 +127,19 @@ export async function waitForOtherBots({ url, instance, sleep, stopping, log, fe
   while (!stopping()) {
     const active = await gitHubRunActive(fetchFn);
     if (active === false) return;
-    if (active === undefined && now() - visibleAt > GITHUB_RUN_MAX_MS) {
-      log('GitHub never answered, but any run from before this start has ended by now: going on');
+    const left = visibleAt + maxMs - now();
+    if (active === undefined && left <= 0) {
+      log('GitHub did not answer, but any run from before this start has exited by now: going on');
       return;
     }
-    const latest = new Date(visibleAt + GITHUB_RUN_MAX_MS).toISOString().slice(11, 16);
+    const latest = new Date(visibleAt + maxMs + 59_999).toISOString().slice(11, 16); // rounded up to the minute
     const why = active
-      ? 'NOT TRADING YET: a GitHub Actions run of the bot is in progress. Asking again every 2 minutes until it ends.'
+      ? 'NOT TRADING YET: a GitHub Actions run of the bot is in progress. Asking again every minute until it ends.'
       : "NOT TRADING YET: GitHub's API did not say whether a run of the bot is in progress (it can refuse a shared " +
-        `address like Railway's). Asking again every 2 minutes; without an answer, trading starts by about ${latest} UTC, ` +
-        '75 minutes after this check began. This is a safety wait, not a fault: no need to restart.';
+        `address like Railway's). Asking again every minute; without an answer, trading starts by about ${latest} UTC, ` +
+        `${Math.round(maxMs / 60_000)} minutes after this check began. This is a safety wait, not a fault: no need to restart.`;
     if (why !== said) log(why);
     said = why;
-    await sleep(120_000);
+    await sleep(left > 0 ? Math.min(left, 60_000) : 60_000);
   }
 }
