@@ -34,6 +34,7 @@ function reference(out: string) {
 
 const previous = existsSync(OUT) ? (JSON.parse(readFileSync(OUT, 'utf8')) as { reference100?: unknown }) : {};
 const test = run(['hardhat', 'test']);
+if (num(test.out, /(\d+) passing/) === 0) throw new Error('No test ran: nothing recorded.');
 
 // Attack tests: the lines under each "Attack N: ..." heading.
 const attacks: { number: number; name: string; passing: number; failing: number }[] = [];

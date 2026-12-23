@@ -15,6 +15,7 @@ import {
   vaultAbi,
   wrapperAbi,
 } from '@/lib/config';
+import { DEFAULT_DEPOSIT, DEFAULT_DEPOSIT_ASSET } from '@/lib/defaults';
 import { decryptHandles, encryptValues } from '@/lib/fhe';
 import { useWallet } from '@/lib/wallet';
 
@@ -23,14 +24,13 @@ import { Status } from './Status';
 import { useAction } from './useAction';
 
 const ASSETS: Asset[] = ['base', 'quote'];
-const DEFAULT_DEPOSIT: Record<Asset, string> = { base: '2', quote: '2000' };
 
 export function Funds({ refreshKey, onChange }: { refreshKey: number; onChange: () => void }) {
   const { account, write, sdk } = useWallet();
   const [handles, setHandles] = useState<Record<Asset, Hex> | null>(null);
   const [clear, setClear] = useState<Partial<Record<Asset, bigint>>>({});
-  const [asset, setAsset] = useState<Asset>('base');
-  const [amount, setAmount] = useState(DEFAULT_DEPOSIT.base);
+  const [asset, setAsset] = useState<Asset>(DEFAULT_DEPOSIT_ASSET);
+  const [amount, setAmount] = useState(DEFAULT_DEPOSIT[DEFAULT_DEPOSIT_ASSET]);
   const [mode, setMode] = useState<'deposit' | 'withdraw'>('deposit');
   const act = useAction();
   const reveal = useAction();
@@ -151,7 +151,13 @@ export function Funds({ refreshKey, onChange }: { refreshKey: number; onChange: 
       <Status s={reveal} />
 
       <div className="seg" role="group" aria-label="Deposit or withdraw">
-        <button aria-pressed={mode === 'deposit'} onClick={() => setMode('deposit')}>
+        <button
+          aria-pressed={mode === 'deposit'}
+          onClick={() => {
+            if (mode === 'withdraw') setAmount(DEFAULT_DEPOSIT[asset]); // the token may have changed meanwhile
+            setMode('deposit');
+          }}
+        >
           Get test tokens + deposit
         </button>
         <button aria-pressed={mode === 'withdraw'} onClick={() => setMode('withdraw')}>

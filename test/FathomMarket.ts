@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { DEFAULT_DEPOSIT, DEFAULT_DEPOSIT_ASSET, DEFAULT_ORDER, midTick } from '../web/lib/defaults.ts';
 import { FEED_ANSWER, FEED_PRICE, LADDER, MAX_PRICE_AGE, PRICE_TICK, deployFathom } from './helpers/fathom.ts';
 import { MAX_SIZE, MIN_SIZE, PRICE_CAP, ladderAt, maxPrice } from './reference/matcher.ts';
 
@@ -112,6 +113,23 @@ void describe('FathomMarket (mode A)', function () {
     await f.market.write.settle([await f.closeBatch()]);
     assert.equal(await f.fillOf(buy.id, alice), 2n * UNIT);
     assert.equal(await f.balanceOf(alice, 'quote'), 2n * UNIT * (TOP - FEED_PRICE) + 7n);
+  });
+
+  void it('a new user who accepts every default on the Trade page gets the whole order they see', async function () {
+    const f = await deployFathom();
+    const [, user, seller] = f.wallets;
+    const units = (n: string) => BigInt(Math.round(Number(n) * Number(UNIT)));
+    const size = units(DEFAULT_ORDER.size);
+    await f.deposit(user, DEFAULT_DEPOSIT_ASSET, units(DEFAULT_DEPOSIT[DEFAULT_DEPOSIT_ASSET]));
+    const order = await f.place(user, DEFAULT_ORDER.isBuy, size, midTick(LADDER.numTicks));
+    const [handle] = await f.market.read.orderHandles([order.id]);
+    assert.equal(await f.decrypt64(handle, f.market.address, user), size, 'the order did not shrink');
+
+    const across = DEFAULT_ORDER.isBuy ? 'base' : 'quote';
+    await f.deposit(seller, across, across === 'base' ? size : size * TOP);
+    await f.place(seller, !DEFAULT_ORDER.isBuy, size, DEFAULT_ORDER.isBuy ? 0 : 255);
+    await f.market.write.settle([await f.closeBatch()]);
+    assert.equal(await f.fillOf(order.id, user), size);
   });
 
   void it('an order at MAX_SIZE fills without overflow, and a larger one is clamped to it', async function () {
