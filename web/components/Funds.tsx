@@ -65,6 +65,7 @@ export function Funds({ refreshKey, onChange }: { refreshKey: number; onChange: 
       step('Sign the decryption request in your wallet (once per session)…');
       const out = await decryptHandles(
         await sdk(),
+        'balance',
         ASSETS.map((a) => ({ handle: handles[a], contract: VAULT })),
       );
       setClear({ base: out.get(handles.base), quote: out.get(handles.quote) });

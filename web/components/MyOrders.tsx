@@ -121,7 +121,7 @@ export function MyOrders({
       }));
       const settled = fresh.batch.settled && BigInt(h.fill) !== 0n;
       if (settled) items.push({ handle: h.fill, contract: MARKET });
-      const out = await decryptHandles(await sdk(), items);
+      const out = await decryptHandles(await sdk(), 'order', items);
       setOrders((list) => list?.map((x) => (x.id === fresh.id ? fresh : x)));
       setClear((m) => ({
         ...m,
