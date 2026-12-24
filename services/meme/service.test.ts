@@ -199,6 +199,24 @@ void describe('meme service', () => {
     assert.deepEqual(w.sent, ['buy']);
   });
 
+  void it('/status says decryption is failing if either balance cannot be read, whichever it is', async () => {
+    for (const bad of ['base', 'quote'] as const) {
+      const { w, chain, relayer, service, live } = world();
+      const handles = { base: HANDLE, quote: `0x${'2'.repeat(64)}` } as const;
+      chain.balanceHandle = (asset) => Promise.resolve(handles[asset]);
+      const read = relayer.decryptBalance;
+      relayer.decryptBalance = (h, signal) =>
+        h === handles[bad] ? Promise.reject(new Error('not ready')) : read(h, signal);
+      await service.pass();
+      await service.background();
+      assert.equal(live.decryption, 'failing', `${bad} unreadable`);
+      relayer.decryptBalance = read;
+      w.clock += 15 * 60_000;
+      await service.background();
+      assert.equal(live.decryption, 'ok');
+    }
+  });
+
   void it('tops up a low balance, with no more tokens than the wallet has', async () => {
     const { w, relayer, service } = world();
     await service.pass();

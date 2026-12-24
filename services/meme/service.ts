@@ -190,16 +190,22 @@ export function createService({
 
   async function topUp() {
     if (!live.hasGas) return;
+    // Of both balances together: one that can be read does not hide one that can't.
+    const reads: boolean[] = [];
+    const readable = (ok: boolean) => {
+      reads.push(ok);
+      live.decryption = reads.includes(false) ? 'failing' : 'ok';
+    };
     for (const asset of ['base', 'quote'] as const) {
       const handle = await chain.balanceHandle(asset);
       let balance = 0n;
       if (BigInt(handle) !== 0n)
         try {
           balance = await limited(relayerLimitMs, (signal) => relayer.decryptBalance(handle, signal));
-          live.decryption = 'ok';
+          readable(true);
         } catch (e) {
           // Not known, so no deposit. Answers go on: one the balance does not cover shrinks, on chain, by itself.
-          live.decryption = 'failing';
+          readable(false);
           once(`${asset} balance not read`, reason(e));
           continue;
         }
