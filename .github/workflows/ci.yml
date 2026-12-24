@@ -36,6 +36,8 @@ jobs:
           MEME_REF_BATCHES: '30'
       - name: Demo bot (one bot per wallet, clean shutdown, read-only status)
         run: pnpm test:bots
+      - name: Meme market service (never waits for Zama's relayer, own wallet only, read-only status)
+        run: node --test services/meme/service.test.ts
       - name: Proof table in sync with evidence/data
         run: pnpm proof --check
       - name: Web app data in sync with the deployment record
@@ -83,6 +85,18 @@ jobs:
           refuses 'BOT_PRIVATE_KEY is not set'
           # A throwaway key made here, for a wallet that holds nothing.
           refuses 'not to the bot wallet' -e BOT_PRIVATE_KEY="$(openssl rand -hex 32)"
+      - name: The meme market service's image, with the same checks
+        run: |
+          docker build -t fathom-meme -f services/meme/Dockerfile .
+          docker run --rm fathom-meme sh -c 'test ! -e .env && test ! -e .git'
+          refuses() {
+            want="$1"; shift
+            if out=$(docker run --rm "$@" fathom-meme 2>&1); then echo "it ran"; exit 1; fi
+            echo "$out"
+            echo "$out" | grep -q "$want"
+          }
+          refuses 'MEME_BOT_PRIVATE_KEY is not set'
+          refuses 'no wallet yet\|not to the service' -e MEME_BOT_PRIVATE_KEY="$(openssl rand -hex 32)"
 
   slither:
     runs-on: ubuntu-latest

@@ -32,6 +32,60 @@
       "hash": "0x530e54ef4ef2cfad0128684698c42a075fad729df109998f1a0aacea680d02ba",
       "gasUsed": "84453",
       "block": "150356539"
+    },
+    {
+      "label": "update() of the price feed",
+      "hash": "0x0b05b477418bcf096327e7d2089828d9bc4b2d70a7ae890110ded57903a04ba6",
+      "gasUsed": "84453",
+      "block": "150358150"
+    },
+    {
+      "label": "update() of the price feed",
+      "hash": "0x55efc0c42199cfe098a3b0d79dde3408c27a68fd9d6a9df3fb1e4bc0d5056051",
+      "gasUsed": "84453",
+      "block": "150359763"
+    },
+    {
+      "label": "update() of the price feed",
+      "hash": "0x1dcbecb2c2995b4c063c98ba4e6143c5d37a4d3da216635c09d11d0e3e12660c",
+      "gasUsed": "84453",
+      "block": "150361376"
+    },
+    {
+      "label": "update() of the price feed",
+      "hash": "0xe7a046d0cbd484c8ee2fb1afcde77f65de9b85e9b508f494bf0bd319d2b408c0",
+      "gasUsed": "84453",
+      "block": "150362981"
+    },
+    {
+      "label": "update() of the price feed",
+      "hash": "0xa2d9f61dbdc101a091c53416f392c1c5b2b87df75b8f08eaa03db81c6a167aec",
+      "gasUsed": "84453",
+      "block": "150364595"
+    },
+    {
+      "label": "update() of the price feed",
+      "hash": "0x16e0b0b7ddbd97ac8a44fc9c2a96f3054e133212fe1849c1355208b3f8391b3d",
+      "gasUsed": "84453",
+      "block": "150366196"
+    },
+    {
+      "label": "update() of the price feed",
+      "hash": "0xaf0c007447bc54c409157d9e0eff435457bc11c3dad63ae37b9fe19262ed698b",
+      "gasUsed": "84453",
+      "block": "150382560"
+    },
+    {
+      "label": "update() of the price feed",
+      "hash": "0x220626fade83bb9b88ef827cef4831f41b35a62d9a6ec3ccf41160c1f77d462d",
+      "gasUsed": "84453",
+      "block": "150384199"
+    },
+    {
+      "label": "update() of the price feed",
+      "hash": "0x9d89fd694f6a2f163ad89c402575174a923a0e3b60bce3b50191fd959a74ca22",
+      "gasUsed": "50253",
+      "block": "150385833"
     }
   ]
 }

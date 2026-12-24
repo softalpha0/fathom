@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { Address, Hex } from 'viem';
+import type { Address, Hex, TransactionReceipt } from 'viem';
 import {
   createPublicClient,
   http,
@@ -18,7 +18,15 @@ import {
 import { bsc, bscTestnet } from 'viem/chains';
 
 import { decodePlaceOrder, looksLikeHandle, placeOrderAbi } from '../scripts/lib/leaks.ts';
-import { deploymentChecks, tradeChecks, type Launch, type MemeDeployment, type MemeTrades } from './fourmeme/checks.ts';
+import {
+  deploymentChecks,
+  type Launch,
+  type MemeDeployment,
+  type MemeTrades,
+  serviceChecks,
+  type ServiceTrial,
+  tradeChecks,
+} from './fourmeme/checks.ts';
 import { amountInFor, amountOutFor, decodeRouterSwap } from './fixtures/router.ts';
 import { MAINNET_RPCS, pickRpc } from './fixtures/rpc.ts';
 
@@ -209,8 +217,18 @@ for (const { file, rec } of records) {
         );
     }
   }
-  for (const tx of rec.txs) {
-    const r = await publicClient.getTransactionReceipt({ hash: tx.hash }).catch(() => undefined);
+  // Read eight at a time, then checked one by one.
+  const receipts: (TransactionReceipt | undefined)[] = [];
+  for (let i = 0; i < rec.txs.length; i += 8)
+    receipts.push(
+      ...(await Promise.all(
+        rec.txs
+          .slice(i, i + 8)
+          .map((tx) => publicClient.getTransactionReceipt({ hash: tx.hash }).catch(() => undefined)),
+      )),
+    );
+  for (const [i, tx] of rec.txs.entries()) {
+    const r = receipts[i];
     if (!r) {
       fail(`${tx.label}: ${tx.hash} not found`);
       continue;
@@ -235,7 +253,8 @@ for (const { file, rec } of records) {
     else ok++;
   }
 }
-// The Four.meme market: every address, setting and list of its four contracts, and the public side of its two batches.
+// The Four.meme market: every address, setting and list of its four contracts, the public side of its two
+// batches, and the trial of its service.
 {
   const load = (name: string) => JSON.parse(readFileSync(`evidence/data/fourmeme/${name}.json`, 'utf8')) as unknown;
   const launch = load('launch') as Launch;
@@ -244,6 +263,15 @@ for (const { file, rec } of records) {
   for (const [name, run] of [
     ['deployment', () => deploymentChecks(publicClient, load('deployment') as MemeDeployment, launch)],
     ['trades', () => tradeChecks(publicClient, load('trades') as MemeTrades, launch.token.creator)],
+    [
+      'service-test',
+      () =>
+        serviceChecks(
+          publicClient,
+          load('service-test') as ServiceTrial,
+          (load('deployment') as MemeDeployment).contracts.FathomMemeMarket,
+        ),
+    ],
   ] as const) {
     const checks = await run();
     for (const [what, good] of checks) {

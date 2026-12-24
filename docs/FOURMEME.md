@@ -104,7 +104,7 @@ From [test/meme/Units.ts](../test/meme/Units.ts), with the launch pool and BNB a
 - **`updatedAt`** is the older of the last observation and the Chainlink update.
 - **It reverts** on too little history, an empty pool, a zero price, or a BNB price that is not positive or is over 2 hours old.
 
-Someone must call `update()` at least every 30 minutes for the market to work. A service for that is [proposed](MEME_SERVICE_PROPOSAL.md), not created. Until then the market stops taking orders whenever we stop calling it.
+Someone must call `update()` at least every 30 minutes for the market to work. A service for that is [written](MEME_SERVICE.md) but not running. Until then the market stops taking orders whenever we stop calling it.
 
 ### What moving the price costs
 

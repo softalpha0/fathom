@@ -249,3 +249,48 @@ export async function tradeChecks(client: Client, t: MemeTrades, creator: Addres
   out.push(["Zama's KMS verifier accepts the signatures on that value", result]);
   return out;
 }
+
+export interface ServiceTrial {
+  service: Address;
+  visitor: Address;
+  visits: { visitor: 'sells' | 'buys'; batch: string; order: string; answer: string }[];
+  txs: { hash: Hex }[];
+}
+/** The service's trial: in each batch the visitor's order was answered and settled by the service's own wallet. */
+export async function serviceChecks(client: Client, t: ServiceTrial, market: Address): Promise<[string, boolean][]> {
+  const receipts = await Promise.all(t.txs.map(({ hash }) => client.getTransactionReceipt({ hash })));
+  const events = receipts.flatMap((r) =>
+    parseEventLogs({ abi: tradeAbi, logs: r.logs.filter((l) => isAddressEqual(l.address, market)) }).map((e) => ({
+      ...e,
+      from: r.from,
+    })),
+  );
+  const placed = (id: string, batch: string, isBuy: boolean, by: Address) =>
+    events.some(
+      (e) =>
+        e.eventName === 'OrderPlaced' &&
+        e.args.orderId.toString() === id &&
+        e.args.batchId.toString() === batch &&
+        e.args.isBuy === isBuy &&
+        isAddressEqual(e.args.trader, by),
+    );
+  return t.visits.flatMap((v): [string, boolean][] => {
+    const visitorBuys = v.visitor === 'buys';
+    return [
+      [`batch ${v.batch}: order ${v.order} is the visitor's`, placed(v.order, v.batch, visitorBuys, t.visitor)],
+      [
+        `batch ${v.batch}: order ${v.answer} is the service's, on the other side`,
+        placed(v.answer, v.batch, !visitorBuys, t.service),
+      ],
+      [
+        `batch ${v.batch}: settled by the service`,
+        events.some(
+          (e) =>
+            e.eventName === 'BatchSettled' &&
+            e.args.batchId.toString() === v.batch &&
+            isAddressEqual(e.from, t.service),
+        ),
+      ],
+    ];
+  });
+}

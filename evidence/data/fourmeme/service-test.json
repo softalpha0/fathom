@@ -1,0 +1,193 @@
+{
+  "chainId": 97,
+  "script": "evidence/fourmeme/service-test.ts",
+  "finishedAt": "2026-12-24T18:11:21.000Z",
+  "note": "Run from one of our test wallets, not the service's own. Fill amounts are not decrypted here.",
+  "service": "0xdfbdbEA322f7611b5f69E56a3833513f478247E0",
+  "visitor": "0xB5fC593d55dEa616962DC4A8F6510F5fFD39609F",
+  "minutes": 9,
+  "rounds": 29,
+  "goodRounds": 29,
+  "decryption": "failing",
+  "priceAtStart": true,
+  "visits": [
+    {
+      "visitor": "sells",
+      "batch": "59",
+      "order": "9",
+      "answer": "10",
+      "settled": true
+    },
+    {
+      "visitor": "buys",
+      "batch": "60",
+      "order": "11",
+      "answer": "12",
+      "settled": true
+    }
+  ],
+  "txs": [
+    {
+      "label": "deployer: 0.012 tBNB to the service's test wallet",
+      "hash": "0x1a16091ceb55076a3af9dc27b493b99fe243e74b9445ad27dc84a343c53eb14a",
+      "gasUsed": "21000",
+      "block": "150367264"
+    },
+    {
+      "label": "holder: 300,000,000 FTMEME to the service's test wallet",
+      "hash": "0x738132c4880332fecd413543454bb9b7e7e24d2b404f47ac3668b175684529db",
+      "gasUsed": "60811",
+      "block": "150367268"
+    },
+    {
+      "label": "service: update()",
+      "hash": "0x9204777b76506ac1e2ed99d77fbd87d0b44d25c31f262fb3e6cb233adc808b07",
+      "gasUsed": "84453",
+      "block": "150378807"
+    },
+    {
+      "label": "service: approve the base wrapper",
+      "hash": "0xf7a25d9681dcff9818b2d9aca1fba5e0fe801a95b171126e5a435241742e1947",
+      "gasUsed": "48732",
+      "block": "150378953"
+    },
+    {
+      "label": "service: wrap base",
+      "hash": "0x8fac20bd556c3e01817fbe08e8ecfc22d53aed0c5238df31548811f08e1cb176",
+      "gasUsed": "381659",
+      "block": "150378968"
+    },
+    {
+      "label": "service: setOperator(vault)",
+      "hash": "0x62e868cc2b6b44c37507a04f88b9baf215eabdba0fdb9233c8881e5875be4b3f",
+      "gasUsed": "46217",
+      "block": "150378984"
+    },
+    {
+      "label": "service: deposit base",
+      "hash": "0x23f60d7cba5c1b8233678603f8f19493817d26f059f9916c7c6143cf36f9a656",
+      "gasUsed": "696139",
+      "block": "150379024"
+    },
+    {
+      "label": "service: mint USDCMock (open faucet)",
+      "hash": "0x502efd796309c8a923ed82c2568914e3501fdd66a67fce1a23ef00e78652060f",
+      "gasUsed": "52575",
+      "block": "150379053"
+    },
+    {
+      "label": "service: approve the quote wrapper",
+      "hash": "0x442c15e147192744aad542b96673ab6e41015abce82155ce7f3e2f167486270b",
+      "gasUsed": "46892",
+      "block": "150379056"
+    },
+    {
+      "label": "service: wrap quote",
+      "hash": "0x242b0af80941d6a15688ea368a2e255020aac41de2a7941f69b735be27284828",
+      "gasUsed": "374961",
+      "block": "150379060"
+    },
+    {
+      "label": "service: setOperator(vault)",
+      "hash": "0xe95a8783c58c85617d4f09c5179a76bfb2d3fc1ff366e7b818cfe6a343c750d0",
+      "gasUsed": "51210",
+      "block": "150379065"
+    },
+    {
+      "label": "service: deposit quote",
+      "hash": "0x4f121398537b8e34a465da86678273c2230599a0304bdc685779516c6e610fe0",
+      "gasUsed": "688232",
+      "block": "150379069"
+    },
+    {
+      "label": "service: update()",
+      "hash": "0x7487c6bd2dda3cb68e984c58d6cebb2ee0f2a60a06a1389d48886f61e2d4b4a3",
+      "gasUsed": "84453",
+      "block": "150380918"
+    },
+    {
+      "label": "Bob: sell, as a visitor",
+      "hash": "0x05209a17d3fba83a66eff4b95fdaa17cedc5d7336d8487a40750ccb49216eeaa",
+      "gasUsed": "962705",
+      "block": "150386541"
+    },
+    {
+      "label": "service: buy order",
+      "hash": "0xf080b02567fd99df80c14bfb3da5051e0073778975e019decfa7b4a27a5e32ba",
+      "gasUsed": "967448",
+      "block": "150386579"
+    },
+    {
+      "label": "service: settle batch 57",
+      "hash": "0x3a51c11d4189c2b168900725c5d0385323ae06515a019cee76ed90c003818505",
+      "gasUsed": "944317",
+      "block": "150387104"
+    },
+    {
+      "label": "Bob: buy, as a visitor",
+      "hash": "0x4c6696b6b67bbceddcff07d648c2811bb0a003c4921c5a5b75997bad466483a0",
+      "gasUsed": "991153",
+      "block": "150387129"
+    },
+    {
+      "label": "service: sell order",
+      "hash": "0xa15ed7e7cbe624e5ba44f8e072ebdbdf595cf93aaa72724bcb53c2c8897271de",
+      "gasUsed": "936384",
+      "block": "150387173"
+    },
+    {
+      "label": "service: update()",
+      "hash": "0x83d3e6e6e05ead33b68c15cf81f1b6bad993d92b21e7c68b92835e862f9fedcf",
+      "gasUsed": "50253",
+      "block": "150387447"
+    },
+    {
+      "label": "service: settle batch 58",
+      "hash": "0x5dea9499391af4a033be605ccf1e94292ae4477f4926c1b4d6132f01745d316b",
+      "gasUsed": "946969",
+      "block": "150387780"
+    },
+    {
+      "label": "Bob: sell, as a visitor",
+      "hash": "0xa6c5500f0022053d2346a62b44a7643eef116e6cf874c9510097aa58379057c2",
+      "gasUsed": "962729",
+      "block": "150388059"
+    },
+    {
+      "label": "service: buy order",
+      "hash": "0x7663e890bf6666b0ad36d54266be29aed1cdbe99638153f98474e48180710da8",
+      "gasUsed": "970100",
+      "block": "150388067"
+    },
+    {
+      "label": "service: settle batch 59",
+      "hash": "0x1aa30c99cc4a3f7bdf2681ee6e0d5efaf7c5e8c87cbf9dceaf63bfedbc6905ee",
+      "gasUsed": "944317",
+      "block": "150388450"
+    },
+    {
+      "label": "Bob: buy, as a visitor",
+      "hash": "0x1a87ae7e2409ba5b67f5658f256d8e8d5819c625e01b5e7f68e259bdc70f4988",
+      "gasUsed": "991129",
+      "block": "150388477"
+    },
+    {
+      "label": "service: sell order",
+      "hash": "0x05a492d646e2c8f0c9d6aecd0e529a329aee8ef8701dfd2003f66567874639ae",
+      "gasUsed": "936348",
+      "block": "150388514"
+    },
+    {
+      "label": "service: update()",
+      "hash": "0x759302e48989961567525dc61b171884a8d69806e968863700be543ea2cd8e0d",
+      "gasUsed": "50253",
+      "block": "150389075"
+    },
+    {
+      "label": "service: settle batch 60",
+      "hash": "0x6ae4a65ed6f23a0d79a1379307dc372aee8502032b77f6658782694c401bf843",
+      "gasUsed": "946969",
+      "block": "150389118"
+    }
+  ]
+}

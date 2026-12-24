@@ -1,6 +1,6 @@
 # Proposal: a service for the Four.meme market
 
-Status: **proposed on 24 Dec 2026, not created.** It needs the owner's yes.
+Status: **proposed on 24 Dec 2026. The code is written ([MEME_SERVICE.md](MEME_SERVICE.md)); the service is not created.** It needs the owner's yes.
 
 ## Why
 
