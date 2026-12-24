@@ -1,10 +1,14 @@
 // Public reads of the market: what anyone can see without a key.
-import { type Address, type Hex, isAddressEqual, parseEventLogs } from 'viem';
+import { type Address, BaseError, ContractFunctionRevertedError, type Hex, isAddressEqual, parseEventLogs } from 'viem';
 
-import { FEED, feedAbi, MARKET, marketAbi, publicClient } from './config';
+import { publicClient } from './config';
+import { type Pause, pauseOf } from './meme-rules';
+import { BNB, type Venue } from './venue';
 
-const read = <T>(functionName: string, args: readonly unknown[] = []) =>
-  publicClient.readContract({ address: MARKET, abi: marketAbi, functionName, args }) as Promise<T>;
+const reader =
+  (v: Venue) =>
+  <T>(functionName: string, args: readonly unknown[] = []) =>
+    publicClient.readContract({ address: v.market, abi: v.marketAbi, functionName, args }) as Promise<T>;
 
 export interface Ladder {
   basePrice: bigint;
@@ -24,6 +28,8 @@ export interface BatchView {
   sells: bigint[];
   ladder?: Ladder;
   ladderError?: string;
+  /** The contract's name for that error, if it has one. */
+  ladderErrorName?: string;
 }
 
 export interface Feed {
@@ -56,15 +62,48 @@ function toLadder([basePrice, tickSize, numTicks]: [bigint, bigint, number]): La
   };
 }
 
-export async function readFeed(): Promise<Feed> {
+export async function readFeed(v: Venue = BNB): Promise<Feed> {
   const [[, answer, , updatedAt], maxAge] = await Promise.all([
-    publicClient.readContract({ address: FEED, abi: feedAbi, functionName: 'latestRoundData' }),
-    read<bigint>('MAX_PRICE_AGE'),
+    publicClient.readContract({ address: v.feed, abi: v.feedAbi, functionName: 'latestRoundData' }) as Promise<
+      [bigint, bigint, bigint, bigint, bigint]
+    >,
+    reader(v)<bigint>('MAX_PRICE_AGE'),
   ]);
   return { answer, updatedAt, maxAge };
 }
 
-export async function readBatch(id?: bigint): Promise<BatchView> {
+/** The name of the error a contract call reverted with. Anything else, like an RPC that is down, is thrown again. */
+function revertName(e: unknown): string {
+  const revert = e instanceof BaseError && e.walk((x) => x instanceof ContractFunctionRevertedError);
+  if (revert instanceof ContractFunctionRevertedError) return revert.data?.errorName ?? 'unknown';
+  throw e;
+}
+
+/** Meme market only: why it takes no orders now, if it doesn't, and its price if there is one. */
+export async function readMemePrice(v: Venue, batch: BatchView): Promise<{ feed?: Feed; pause?: Pause }> {
+  let error = batch.ladderErrorName;
+  const [feed, last] = await Promise.all([
+    readFeed(v).catch((e: unknown) => {
+      error = revertName(e);
+      return undefined;
+    }),
+    publicClient.readContract({
+      address: v.feed,
+      abi: v.feedAbi,
+      functionName: 'lastObservationAt',
+    }) as Promise<bigint>,
+  ]);
+  const pause = pauseOf({
+    error,
+    now: Number(batch.now),
+    lastObservationAt: Number(last),
+    closesAt: Number(batch.closesAt),
+  });
+  return { feed, pause };
+}
+
+export async function readBatch(id?: bigint, v: Venue = BNB): Promise<BatchView> {
+  const read = reader(v);
   const batchId = id ?? (await read<bigint>('currentBatch'));
   const [closesAt, info, block] = await Promise.all([
     read<bigint>('batchClosesAt', [batchId]),
@@ -85,16 +124,17 @@ export async function readBatch(id?: bigint): Promise<BatchView> {
   } catch (e) {
     // batchLadder reverts for the open batch when the feed is stale or out of range: no order can be placed then.
     view.ladderError = (e as { shortMessage?: string }).shortMessage ?? 'The price feed is stale or out of range.';
+    if (v.creator) view.ladderErrorName = revertName(e);
   }
   return view;
 }
 
 /** Closed batches of the last `lookback` that have orders and are not settled yet. */
-export async function unsettledBatches(current: bigint, lookback = 24n) {
+export async function unsettledBatches(current: bigint, lookback = 24n, v: Venue = BNB) {
   const ids: bigint[] = [];
   for (let b = current - 1n; b >= 0n && b >= current - lookback; b--) ids.push(b);
   const infos = await publicClient.multicall({
-    contracts: ids.map((b) => ({ address: MARKET, abi: marketAbi, functionName: 'batchInfo', args: [b] })),
+    contracts: ids.map((b) => ({ address: v.market, abi: v.marketAbi, functionName: 'batchInfo', args: [b] })),
     allowFailure: false,
   });
   return ids.filter((_, i) => {
@@ -104,31 +144,36 @@ export async function unsettledBatches(current: bigint, lookback = 24n) {
 }
 
 /** The id the market gave an order, from the OrderPlaced event of its transaction. */
-export async function orderIdOf(hash: Hex): Promise<bigint | undefined> {
+export async function orderIdOf(hash: Hex, v: Venue = BNB): Promise<bigint | undefined> {
   const { logs } = await publicClient.getTransactionReceipt({ hash });
   const [placed] = parseEventLogs({
-    abi: marketAbi,
+    abi: v.marketAbi,
     eventName: 'OrderPlaced',
-    logs: logs.filter((l) => isAddressEqual(l.address, MARKET)),
+    logs: logs.filter((l) => isAddressEqual(l.address, v.market)),
   });
   return (placed?.args as { orderId?: bigint } | undefined)?.orderId;
 }
 
 /** The orders a trader placed, newest first, from the last `scan` orders (multicall over orderInfo). */
-export async function readOrdersOf(trader: Address, scan = 300n): Promise<OrderView[]> {
-  const count = await read<bigint>('orderCount');
+export async function readOrdersOf(trader: Address, scan = 300n, v: Venue = BNB): Promise<OrderView[]> {
+  const count = await reader(v)<bigint>('orderCount');
   const ids: bigint[] = [];
   for (let i = count - 1n; i >= 0n && i >= count - scan; i--) ids.push(i);
   if (ids.length === 0) return [];
   const infos = (await publicClient.multicall({
-    contracts: ids.map((id) => ({ address: MARKET, abi: marketAbi, functionName: 'orderInfo', args: [id] })),
+    contracts: ids.map((id) => ({ address: v.market, abi: v.marketAbi, functionName: 'orderInfo', args: [id] })),
     allowFailure: false,
   })) as [Address, bigint, boolean, boolean][];
   const mine = ids.filter((_, i) => infos[i][0].toLowerCase() === trader.toLowerCase());
-  return Promise.all(mine.map((id) => readOrder(id, infos[ids.indexOf(id)])));
+  return Promise.all(mine.map((id) => readOrder(id, v, infos[ids.indexOf(id)])));
 }
 
-export async function readOrder(id: bigint, info?: [Address, bigint, boolean, boolean]): Promise<OrderView> {
+export async function readOrder(
+  id: bigint,
+  v: Venue = BNB,
+  info?: [Address, bigint, boolean, boolean],
+): Promise<OrderView> {
+  const read = reader(v);
   const [trader, batchId, isBuy, cancelled] =
     info ?? (await read<[Address, bigint, boolean, boolean]>('orderInfo', [id]));
   const [handles, batchInfo, ladder] = await Promise.all([

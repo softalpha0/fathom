@@ -4,9 +4,10 @@
 import type { Hex } from 'viem';
 import { useCallback, useEffect, useState } from 'react';
 
-import { addressUrl, fmt, MARKET, marketAbi, short, TOKENS } from '@/lib/config';
+import { addressUrl, short } from '@/lib/config';
 import { DECRYPTING, decryptHandles } from '@/lib/fhe';
 import { type OrderView, readOrder, readOrdersOf } from '@/lib/market';
+import { useVenue, type Venue } from '@/lib/venue';
 import { useWallet } from '@/lib/wallet';
 
 import { Cipher } from './Cipher';
@@ -21,8 +22,12 @@ interface Clear {
   fill?: bigint;
 }
 
-const status = (o: OrderView) =>
-  o.cancelled ? 'cancelled' : o.batch.settled ? `settled at $${o.batch.price}` : 'waiting for the batch to settle';
+const statusAt = (v: Venue) => (o: OrderView) =>
+  o.cancelled
+    ? 'cancelled'
+    : o.batch.settled
+      ? `settled at ${v.price(o.batch.price)}`
+      : 'waiting for the batch to settle';
 
 const isSet = (h: Hex) => BigInt(h) !== 0n;
 
@@ -67,6 +72,9 @@ export function MyOrders({
   onChange: () => void;
 }) {
   const { account, write, sdk } = useWallet();
+  const v = useVenue();
+  const { market: MARKET, marketAbi, tokens: TOKENS, amount } = v;
+  const status = statusAt(v);
   const [orders, setOrders] = useState<OrderView[]>();
   const [selected, setSelected] = useState<bigint>();
   const [clear, setClear] = useState<Record<string, Clear>>({});
@@ -75,15 +83,15 @@ export function MyOrders({
 
   const load = useCallback(async () => {
     if (!account) return;
-    const list = await readOrdersOf(account);
+    const list = await readOrdersOf(account, undefined, v);
     // The RPC node that answers may be a block behind the one that confirmed the order.
     if (placed !== undefined && !list.some((x) => x.id === placed)) {
-      const mine = await readOrder(placed).catch(() => undefined);
+      const mine = await readOrder(placed, v).catch(() => undefined);
       if (mine && mine.trader.toLowerCase() === account.toLowerCase()) list.unshift(mine);
     }
     setOrders(list);
     setSelected((s) => s ?? list[0]?.id);
-  }, [account, placed]);
+  }, [account, placed, v]);
 
   useEffect(() => {
     if (placed !== undefined) setSelected(placed);
@@ -99,21 +107,22 @@ export function MyOrders({
   useEffect(() => {
     if (waiting === undefined) return;
     const poll = setInterval(() => {
-      void readOrder(waiting)
+      void readOrder(waiting, v)
         .then((fresh) => setOrders((list) => list?.map((x) => (x.id === fresh.id ? fresh : x))))
         .catch(() => undefined); // the next poll tries again
     }, 15_000);
     return () => clearInterval(poll);
-  }, [waiting]);
+  }, [waiting, v]);
 
   if (!account) return null;
+  const isCreator = account.toLowerCase() === v.creator?.toLowerCase();
   const c = o && clear[o.id.toString()];
 
   const decrypt = (order: OrderView) =>
     reveal.run(async (step) => {
       step(DECRYPTING);
       // Re-read the handles: settlement writes the fill and may change the lock.
-      const fresh = await readOrder(order.id);
+      const fresh = await readOrder(order.id, v);
       const h = fresh.handles;
       const items: { handle: Hex; contract: typeof MARKET }[] = [h.size, h.limit, h.locked].map((handle) => ({
         handle,
@@ -132,7 +141,9 @@ export function MyOrders({
           fill: settled ? out.get(h.fill) : undefined,
         },
       }));
-      return 'Decrypted in your browser. Nobody else saw these values.';
+      return isCreator && settled
+        ? 'Decrypted in your browser. Anyone else can decrypt the fill too: this wallet created the token.'
+        : 'Decrypted in your browser. Nobody else saw these values.';
     });
 
   const cancel = (order: OrderView) =>
@@ -146,7 +157,7 @@ export function MyOrders({
 
   const limitPrice = (order: OrderView, tick: bigint) => {
     const p = order.ladder?.prices[Number(tick)];
-    if (p !== undefined) return `$${p}`;
+    if (p !== undefined) return v.price(p);
     return order.isBuy ? 'above the top of the ladder (any price)' : `tick ${tick}`;
   };
 
@@ -192,7 +203,11 @@ export function MyOrders({
                   [
                     'Fill',
                     isSet(o.handles.fill) ? (
-                      <Cipher key="fill" handle={o.handles.fill} />
+                      <Cipher
+                        key="fill"
+                        handle={o.handles.fill}
+                        note={isCreator ? 'Public: anyone can decrypt this one.' : undefined}
+                      />
                     ) : o.cancelled ? (
                       'none, order cancelled'
                     ) : (
@@ -217,14 +232,17 @@ export function MyOrders({
                     ['Side', o.isBuy ? 'buy' : 'sell'],
                     [
                       'Size',
-                      `${fmt(c.size)} ${TOKENS.base.symbol}${c.size === 0n ? ' (0: below the minimum or not covered by your balance)' : ''}`,
+                      `${amount('base', c.size)} ${TOKENS.base.symbol}${c.size === 0n ? ' (0: below the minimum or not covered by your balance)' : ''}`,
                     ],
                     ['Limit', `${o.isBuy ? 'pay at most' : 'sell for at least'} ${limitPrice(o, c.limit)}`],
-                    ['Locked', `${fmt(c.locked)} ${o.isBuy ? TOKENS.quote.symbol : TOKENS.base.symbol}`],
+                    [
+                      'Locked',
+                      `${amount(o.isBuy ? 'quote' : 'base', c.locked)} ${o.isBuy ? TOKENS.quote.symbol : TOKENS.base.symbol}`,
+                    ],
                     [
                       'Fill',
                       c.fill !== undefined
-                        ? `${fmt(c.fill)} ${TOKENS.base.symbol} at $${o.batch.price} = ${fmt(c.fill * o.batch.price)} ${TOKENS.quote.symbol}`
+                        ? `${amount('base', c.fill)} ${TOKENS.base.symbol} at ${v.price(o.batch.price)}${v.creator ? ` ${v.per}` : ''} = ${amount('quote', c.fill * o.batch.price)} ${TOKENS.quote.symbol}`
                         : o.cancelled
                           ? 'none, order cancelled'
                           : o.batch.settled
@@ -234,7 +252,11 @@ export function MyOrders({
                   ]}
                 />
               ) : (
-                <p className="small muted">Hidden until you decrypt. Only this wallet can.</p>
+                <p className="small muted">
+                  {isCreator
+                    ? 'Hidden until you decrypt. Only this wallet can, except for the fill: anyone can decrypt that after settlement.'
+                    : 'Hidden until you decrypt. Only this wallet can.'}
+                </p>
               )}
               {c?.fill === 0n && c.size > 0n && o.batch.others > 0 && (
                 <p className="small muted">

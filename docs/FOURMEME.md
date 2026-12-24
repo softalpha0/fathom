@@ -4,7 +4,7 @@
 
 Ordinary traders' order sizes, limits and fills stay encrypted. When the wallet that created the token trades, its fills become public at settlement.
 
-**Status, 24 Dec 2026:** live on BSC testnet, with its own finalized vault and two settled batches between our own wallets. There is no page for it yet, and nothing calls `update()` all the time. The token is FTMEME, launched with OpenFour's official developer toolkit, on our own testnet fork. It has no value and is not a token on four.meme.
+**Status, 24 Dec 2026:** live on BSC testnet, with its own finalized vault and two settled batches between our own wallets. Its page is `/meme` ([web/app/meme/page.tsx](../web/app/meme/page.tsx)), which reuses the Trade page's components. Nothing calls `update()` all the time yet, so the market is often paused, and the page then says so and why. The token is FTMEME, launched with OpenFour's official developer toolkit, on our own testnet fork. It has no value and is not a token on four.meme.
 
 | Part                                                     | State                                                                                                                    |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -138,6 +138,7 @@ We did not add a rule that stops settlement when the pool price is far from the 
 | Wrap to unwrap at three prices                                                                         | [Units.ts](../test/meme/Units.ts)             |
 | A large holder sells: a mempool watcher and a copy-trader learn the side, not the size                 | [LargeHolder.ts](../test/meme/LargeHolder.ts) |
 | Random batches against the plain-number reference matcher (`MEME_REF_BATCHES` sets how many)           | [Reference.ts](../test/meme/Reference.ts)     |
+| The page: token amounts and prices, when it is paused, whether the service is running                  | [Page.ts](../test/meme/Page.ts)               |
 | HCU of a full batch                                                                                    | [HCU.ts](../test/meme/HCU.ts)                 |
 
 **Reference matcher.** 100 of 100 random batches gave exactly the fills and balances of the plain-number matcher: 553 fills, 166 above zero, 66 by the creator and publicly readable (`MEME_REF_BATCHES=100`, seed 20261220, run on 24 Dec 2026).

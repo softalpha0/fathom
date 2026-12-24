@@ -58,4 +58,5 @@ Each step is the owner's.
    | `RAILWAY_DOCKERFILE_PATH`             | `services/meme/Dockerfile`     |
 
 5. Deploy settings as for the BNB bot ([BOTS.md](BOTS.md)): health check `/status`, restart on failure, one replica, no overlap.
-6. Watch paths: the BNB bot's list, with `/services/meme/**` and `/evidence/data/fourmeme/deployment.json` in place of `/Dockerfile` and `/evidence/data/deployments/**`.
+6. Put the service's public `/status` address in `MEME_STATUS_URL` in [web/lib/meme-status.ts](../web/lib/meme-status.ts). While it is empty, the `/meme` page says that the service is offline and that nobody may take the other side.
+7. Watch paths: the BNB bot's list, with `/services/meme/**`, `/web/lib/meme-status.ts` and `/evidence/data/fourmeme/deployment.json` in place of `/Dockerfile` and `/evidence/data/deployments/**`.

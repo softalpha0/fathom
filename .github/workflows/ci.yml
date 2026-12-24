@@ -40,6 +40,8 @@ jobs:
         run: node --test test/DecryptNotReady.ts
       - name: Meme market service (never waits for Zama's relayer, own wallet only, read-only status)
         run: node --test services/meme/service.test.ts
+      - name: Meme page (token amounts and prices, when it is paused, whether the service is running)
+        run: node --test test/meme/Page.ts
       - name: Proof table in sync with evidence/data
         run: pnpm proof --check
       - name: Web app data in sync with the deployment record

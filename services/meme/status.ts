@@ -2,33 +2,12 @@
 // an error text, a setting or a key.
 import { createServer } from 'node:http';
 
-export const SERVICE = 'fathom-meme-service';
+import { MEME_SERVICE, type MemeReport } from '../../web/lib/meme-status.ts';
 
-export interface MemeReport {
-  service: typeof SERVICE;
-  /** waiting: another copy may still be running, so this one sends nothing yet. */
-  state: 'waiting' | 'starting' | 'online' | 'stopping';
-  /** Random per start; tells one copy from another. */
-  instance: string;
-  commit: string | null;
-  address: string;
-  now: string;
-  startedAt: string;
-  /** The last round in which nothing failed. Older than about 3 minutes: not online, whatever `state` says. */
-  lastPollAt: string | null;
-  lastUpdate: { at: string } | null;
-  lastSettled: { batch: string; at: string } | null;
-  lastOrder: { batch: string; at: string } | null;
-  /** False: too little tBNB, so it only calls update(). Null until the first reading. */
-  hasGas: boolean | null;
-  /** Can it read its own balances? `failing` stops top-ups only. Null until the first try. */
-  decryption: 'ok' | 'failing' | null;
-  usage: { rssMb: number; cpuSeconds: number };
-}
 export type Live = Omit<MemeReport, 'now' | 'usage'>;
 
 export const newLive = (address: string, instance: string, commit: string | null = null): Live => ({
-  service: SERVICE,
+  service: MEME_SERVICE,
   state: 'waiting',
   instance,
   commit,

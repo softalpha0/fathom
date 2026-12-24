@@ -56,9 +56,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <footer>
             <div className="wrap">
               <p>
-                BSC testnet only (chain 97). Test tokens have no value. Prices come from the Chainlink BNB/USD feed on
-                BSC testnet. Contracts and every number on this site can be checked with <code>pnpm verify</code> in the
-                repository.
+                BSC testnet only (chain 97). Test tokens have no value. The BNB price comes from the Chainlink BNB/USD
+                feed on BSC testnet. Contracts and every number on this site can be checked with{' '}
+                <code>pnpm verify</code> in the repository.
               </p>
               <a href={REPO_URL}>Repository</a>
             </div>
