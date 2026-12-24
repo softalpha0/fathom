@@ -1,0 +1,378 @@
+{
+  "script": "evidence/fourmeme/sandwich-tokens.ts",
+  "scan": "evidence/fixtures/sandwiches.json",
+  "venue": "PancakeSwap V2 only, pools with a WBNB or stablecoin side",
+  "fromBlock": "140655652",
+  "toBlock": "140847572",
+  "blocks": "191921",
+  "fromTime": "2026-12-21T14:19:00.000Z",
+  "toTime": "2026-12-22T14:19:00.000Z",
+  "hours": "24.00",
+  "victims": 131,
+  "tradingAnotherToken": 131,
+  "buying": 130,
+  "differentTokens": 46,
+  "victimsInTheFourMostHitTokens": 48,
+  "offPancakeSwapDefaultList": 131,
+  "zeroLossCasesKeptApart": {
+    "cases": 11,
+    "tradingAnotherToken": 11
+  },
+  "priceCheck": {
+    "nearOneDollar": 0,
+    "highestUsd": 4.034,
+    "lowestUsd": 2.343e-13
+  },
+  "excluded": [
+    {
+      "symbol": "WBNB",
+      "address": "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c",
+      "kind": "BNB",
+      "source": "https://tokens.pancakeswap.finance/pancakeswap-default.json (v2.16.10)"
+    },
+    {
+      "symbol": "ETH",
+      "address": "0x2170Ed0880ac9A755fd29B2688956BD959F933F8",
+      "kind": "ETH",
+      "source": "https://tokens.pancakeswap.finance/pancakeswap-default.json (v2.16.10)"
+    },
+    {
+      "symbol": "BTCB",
+      "address": "0x7130d2A12B9BCbFAe4f2634d864A1Ee1Ce3Ead9c",
+      "kind": "BTCB",
+      "source": "https://tokens.pancakeswap.finance/pancakeswap-default.json (v2.16.10)"
+    },
+    {
+      "symbol": "USDT",
+      "address": "0x55d398326f99059fF775485246999027B3197955",
+      "kind": "stablecoin",
+      "source": "https://tokens.pancakeswap.finance/pancakeswap-default.json (v2.16.10)"
+    },
+    {
+      "symbol": "USDC",
+      "address": "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d",
+      "kind": "stablecoin",
+      "source": "https://tokens.pancakeswap.finance/pancakeswap-default.json (v2.16.10)"
+    },
+    {
+      "symbol": "BUSD",
+      "address": "0xe9e7CEA3DedcA5984780Bafc599bD69ADd087D56",
+      "kind": "stablecoin",
+      "source": "https://tokens.pancakeswap.finance/pancakeswap-default.json (v2.16.10)"
+    },
+    {
+      "symbol": "DAI",
+      "address": "0x1AF3F329e8BE154074D8769D1FFa4eE058B1DBc3",
+      "kind": "stablecoin",
+      "source": "https://tokens.pancakeswap.finance/pancakeswap-default.json (v2.16.10)"
+    },
+    {
+      "symbol": "FDUSD",
+      "address": "0xc5f0f7b66764F6ec8C8Dff7BA683102295E16409",
+      "kind": "stablecoin",
+      "source": "https://tokens.pancakeswap.finance/pancakeswap-extended.json (v2.16.811)"
+    },
+    {
+      "symbol": "USD1",
+      "address": "0x8d0D000Ee44948FC98c9B98A4FA4921476f08B0d",
+      "kind": "stablecoin",
+      "source": "https://tokens.pancakeswap.finance/pancakeswap-extended.json (v2.16.811)"
+    },
+    {
+      "symbol": "USDe",
+      "address": "0x5d3a1Ff2b6BAb83b63cd9AD0787074081a52ef34",
+      "kind": "stablecoin",
+      "source": "https://tokens.pancakeswap.finance/pancakeswap-extended.json (v2.16.811)"
+    },
+    {
+      "symbol": "TUSD",
+      "address": "0x40af3827F39D0EAcBF4A168f8D4ee67c121D11c9",
+      "kind": "stablecoin",
+      "source": "https://tokens.pancakeswap.finance/pancakeswap-extended.json (v2.16.811)"
+    },
+    {
+      "symbol": "lisUSD",
+      "address": "0x0782b6d8c4551B9760e74c0545a9bCD90bdc41E5",
+      "kind": "stablecoin",
+      "source": "https://tokens.pancakeswap.finance/pancakeswap-extended.json (v2.16.811)"
+    }
+  ],
+  "tokens": [
+    {
+      "address": "0xF743d5f2389cBDAea06f6F36F5C0b4eb208f7777",
+      "symbol": "空气币",
+      "victims": 15,
+      "highestPriceUsd": 0.0001578
+    },
+    {
+      "address": "0xD0B1923241C08986614Ac647E8fF76737Dbe7777",
+      "symbol": "同行者",
+      "victims": 13,
+      "highestPriceUsd": 0.00002767
+    },
+    {
+      "address": "0x7171955b0760F676F1E69DeF87897bE896C77777",
+      "symbol": "未来",
+      "victims": 12,
+      "highestPriceUsd": 0.00005031
+    },
+    {
+      "address": "0x9451bFB3E3F49BcAcb243eE302ba7e6b5Fd77777",
+      "symbol": "韧",
+      "victims": 8,
+      "highestPriceUsd": 0.00003276
+    },
+    {
+      "address": "0x79Da8e49DA3c4068C633404947E56C7151eD4444",
+      "symbol": "喜气洋洋",
+      "victims": 7,
+      "highestPriceUsd": 0.00006889
+    },
+    {
+      "address": "0x67f9b975Cb17C9E456d554A7b36A586465B9f204",
+      "symbol": "WDAO",
+      "victims": 6,
+      "highestPriceUsd": 4.034
+    },
+    {
+      "address": "0x1459DCeF1f105f9e2C3BF016394B5D3E114522A0",
+      "symbol": "MPST",
+      "victims": 5,
+      "highestPriceUsd": 0.0000302
+    },
+    {
+      "address": "0x4f6e8d05DB7452C70B39E1DF4a5a037D7b0251A4",
+      "symbol": "burn",
+      "victims": 5,
+      "highestPriceUsd": 0.000007381
+    },
+    {
+      "address": "0xcFa4aCa1AB4d08Dfc99b5dA1DE79f3085baD7777",
+      "symbol": "发财羊",
+      "victims": 5,
+      "highestPriceUsd": 0.000003814
+    },
+    {
+      "address": "0xdCf1766fD45dd425aA71C7fb1314423D3F527777",
+      "symbol": "NB",
+      "victims": 5,
+      "highestPriceUsd": 0.00002141
+    },
+    {
+      "address": "0xD3c304697f63B279cd314F92c19cDBE5E5b1631A",
+      "symbol": "GPC",
+      "victims": 4,
+      "highestPriceUsd": 0.001174
+    },
+    {
+      "address": "0x1bbcf16B1aa23A19174cF406fCb7383Cf3287777",
+      "symbol": "自由人",
+      "victims": 3,
+      "highestPriceUsd": 0.0000136
+    },
+    {
+      "address": "0x926ecC7687fCFB296E97a2b4501F41A6f5F8C214",
+      "symbol": "BRN",
+      "victims": 3,
+      "highestPriceUsd": 0.04843
+    },
+    {
+      "address": "0xe92F7Fe3EAf61DF28b7B75f3FaAB199333c42302",
+      "symbol": "MAME",
+      "victims": 3,
+      "highestPriceUsd": 0.00005461
+    },
+    {
+      "address": "0x0c6302401aa5325C2E36F170f52C00B1d220B405",
+      "symbol": "GANG",
+      "victims": 2,
+      "highestPriceUsd": 0.0005408
+    },
+    {
+      "address": "0x1585cFFb0CeA0dA0a25448C455795B9913587777",
+      "symbol": "Hooke",
+      "victims": 2,
+      "highestPriceUsd": 0.0000058
+    },
+    {
+      "address": "0x2d2D8449ec0bB78c497C36ffAaC583dFf4BD4444",
+      "symbol": "MVP",
+      "victims": 2,
+      "highestPriceUsd": 0.002424
+    },
+    {
+      "address": "0x681e8971C6F3E242B9f7c1b7d28672F065666666",
+      "symbol": "春晚金羊",
+      "victims": 2,
+      "highestPriceUsd": 2.779
+    },
+    {
+      "address": "0x6A44148E8fB2527D1eE66E2F798cd7C181184444",
+      "symbol": "势不可挡",
+      "victims": 2,
+      "highestPriceUsd": 0.00001752
+    },
+    {
+      "address": "0x0698B7b1d1ABBC6626Bd0bC7536Fec1bEd3f7C1E",
+      "symbol": "FOXCONN",
+      "victims": 1,
+      "highestPriceUsd": 2.343e-13
+    },
+    {
+      "address": "0x0e454acAA08C62F9332b82c3Af419bc5525a4444",
+      "symbol": "NALA",
+      "victims": 1,
+      "highestPriceUsd": 0.000007606
+    },
+    {
+      "address": "0x1Fb92859A23766aB581eD18e333c7D46A71c0d50",
+      "symbol": "JEXCS",
+      "victims": 1,
+      "highestPriceUsd": 0.001857
+    },
+    {
+      "address": "0x237d6b6a9bDDF8c0cD372dE9555ef0752E034D38",
+      "symbol": "ADP",
+      "victims": 1,
+      "highestPriceUsd": 0.01672
+    },
+    {
+      "address": "0x2E51b6f3181b342d098B1a939Ae1944ED6768fd4",
+      "symbol": "DEMON",
+      "victims": 1,
+      "highestPriceUsd": 0.0003348
+    },
+    {
+      "address": "0x36F2FD027F5f27C59B8C6d64dF64bcC8E8C97777",
+      "symbol": "雪球",
+      "victims": 1,
+      "highestPriceUsd": 0.01921
+    },
+    {
+      "address": "0x3d4f0513E8a29669B960f9dBcA61861548A9A760",
+      "symbol": "$BANANA",
+      "victims": 1,
+      "highestPriceUsd": 0.004747
+    },
+    {
+      "address": "0x475213fca89BFDA1E2a2c71877f8B3eBcC3Cd387",
+      "symbol": "SKB",
+      "victims": 1,
+      "highestPriceUsd": 0.00003774
+    },
+    {
+      "address": "0x4BE35Ec329343d7d9F548d42B0F8c17FFfe07db4",
+      "symbol": "USDT.z",
+      "victims": 1,
+      "highestPriceUsd": 0.0001457
+    },
+    {
+      "address": "0x557805BbE627Ad81adEcF4A94Ef028141cEbABDF",
+      "symbol": "BCPI",
+      "victims": 1,
+      "highestPriceUsd": 3.07
+    },
+    {
+      "address": "0x5FD4a8eCb438C9356CF9e13f6D76225741BCA0cB",
+      "symbol": "KED",
+      "victims": 1,
+      "highestPriceUsd": 0.001154
+    },
+    {
+      "address": "0x6BC3855827fa6EE1229C937A26BB9fCA1a0FfBf0",
+      "symbol": "Anome",
+      "victims": 1,
+      "highestPriceUsd": 0.002799
+    },
+    {
+      "address": "0x75ca521892DE7f2ecFB070Cab545c250d0cEB7e3",
+      "symbol": "PVC",
+      "victims": 1,
+      "highestPriceUsd": 0.0002139
+    },
+    {
+      "address": "0x78B2425Fc305c0266143eaA527b01B043af83FB8",
+      "symbol": "VSL",
+      "victims": 1,
+      "highestPriceUsd": 1.976e-8
+    },
+    {
+      "address": "0x80C5c3E6d1fE5a5f0A130Db5749Eb88fb6497777",
+      "symbol": "MOONCAT",
+      "victims": 1,
+      "highestPriceUsd": 0.000008467
+    },
+    {
+      "address": "0x818835503F55283cd51A4399f595e295A9338753",
+      "symbol": "AGI",
+      "victims": 1,
+      "highestPriceUsd": 0.002343
+    },
+    {
+      "address": "0x925c8Ab7A9a8a148E87CD7f1EC7ECc3625864444",
+      "symbol": "DOYR",
+      "victims": 1,
+      "highestPriceUsd": 0.0001658
+    },
+    {
+      "address": "0x939a29fddA887E03B1De78644Fa2EB47364e7777",
+      "symbol": "领头羊",
+      "victims": 1,
+      "highestPriceUsd": 0.0001428
+    },
+    {
+      "address": "0x9521728bF66a867BC65A93Ece4a543D817871Eb7",
+      "symbol": "CREO",
+      "victims": 1,
+      "highestPriceUsd": 0.001208
+    },
+    {
+      "address": "0xA9550C2112a277b03CCfF6aa1BaaacD74c754444",
+      "symbol": "DEW",
+      "victims": 1,
+      "highestPriceUsd": 0.00007402
+    },
+    {
+      "address": "0xAB307ec8025E394383483a5849321F031B4B7777",
+      "symbol": "GPT-Ada",
+      "victims": 1,
+      "highestPriceUsd": 0.0002466
+    },
+    {
+      "address": "0xC4a1E7106d08B7FF947254B6D75cf2b877d55daF",
+      "symbol": "LQR",
+      "victims": 1,
+      "highestPriceUsd": 0.1458
+    },
+    {
+      "address": "0xD723f2aEA80d1620864ac059F34f168fa223B2f1",
+      "symbol": "KXG",
+      "victims": 1,
+      "highestPriceUsd": 0.1028
+    },
+    {
+      "address": "0xFf0E7232c902D96b57Cc99E52C1056AcDd64bD5c",
+      "symbol": "DROPS",
+      "victims": 1,
+      "highestPriceUsd": 0.01473
+    },
+    {
+      "address": "0xbbCe66051dD7682687d86640Bf3720F45Be14444",
+      "symbol": "Korico",
+      "victims": 1,
+      "highestPriceUsd": 0.00001578
+    },
+    {
+      "address": "0xe99cAe717C70502c889dD04E313FF4d909EED0e4",
+      "symbol": "醒来",
+      "victims": 1,
+      "highestPriceUsd": 0.001971
+    },
+    {
+      "address": "0xf92bf598A9507Bcdcbd955fdcECC5b85Ed0F7777",
+      "symbol": "圣诞帽",
+      "victims": 1,
+      "highestPriceUsd": 0.00001249
+    }
+  ]
+}

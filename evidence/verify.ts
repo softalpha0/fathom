@@ -27,6 +27,7 @@ import {
   type ServiceTrial,
   tradeChecks,
 } from './fourmeme/checks.ts';
+import { COUNT, countTokens, EXCLUDED, SCAN, type Scan } from './fourmeme/sandwich-tokens.ts';
 import { amountInFor, amountOutFor, decodeRouterSwap } from './fixtures/router.ts';
 import { MAINNET_RPCS, pickRpc } from './fixtures/rpc.ts';
 
@@ -417,6 +418,42 @@ if (mainnetUrl) {
     }
   console.log(`  ${fixtures.cases.length} sandwich cases, ${fixtures.cases.length * 3} mainnet transactions checked`);
 
+  // Which token each victim traded: every pool's two tokens as recorded, and the excluded tokens are what they are
+  // called, on BSC mainnet. The count itself is recomputed below, without the network.
+  {
+    const { cases, zeroLossCases } = JSON.parse(readFileSync(SCAN, 'utf8')) as Scan;
+    const pools = [...new Map([...cases, ...zeroLossCases].map((c) => [c.pool.toLowerCase(), c])).values()];
+    const abi = parseAbi([
+      'function token0() view returns (address)',
+      'function token1() view returns (address)',
+      'function symbol() view returns (string)',
+    ]);
+    const poolTokens = await mainnet.multicall({
+      contracts: pools.flatMap((c) =>
+        (['token0', 'token1'] as const).map((functionName) => ({ address: c.pool, abi, functionName })),
+      ),
+      allowFailure: false,
+    });
+    const symbols = await mainnet.multicall({
+      contracts: EXCLUDED.map((t) => ({ address: t.address, abi, functionName: 'symbol' as const })),
+      allowFailure: false,
+    });
+    const checks: [string, boolean][] = [
+      ...pools.map((c, i): [string, boolean] => [
+        `the two tokens of pool ${c.pool}`,
+        isAddressEqual(poolTokens[2 * i], c.token0) &&
+          isAddressEqual(poolTokens[2 * i + 1], c.token1) &&
+          [c.token0, c.token1].some((t) => isAddressEqual(t, c.tradedToken.address)),
+      ]),
+      ...EXCLUDED.map((t, i): [string, boolean] => [`${t.symbol} at ${t.address}`, symbols[i] === t.symbol]),
+    ];
+    for (const [what, good] of checks) {
+      if (good) ok++;
+      else fail(`${COUNT}: ${what}`);
+    }
+    console.log(`${COUNT}\n  ${pools.length} pools and ${EXCLUDED.length} excluded tokens checked on BSC mainnet`);
+  }
+
   // The mainnet case shown on the site ("Two traders"): its terms, amounts and loss, from the chain again, and that
   // it is the largest of the cases whose victim called the PancakeSwap router.
   const file = 'evidence/data/two-traders.json';
@@ -551,6 +588,26 @@ if (mainnetUrl) {
     else fail(`${FIXTURES}: ${what}`);
   }
   console.log(`  summary re-computed: ${sums.length} checks`);
+}
+// The count of victims by token is recomputed from the scan, and agrees with the README's default-list number.
+{
+  const recorded = JSON.parse(readFileSync(COUNT, 'utf8')) as ReturnType<typeof countTokens>;
+  const checks: [string, boolean][] = [
+    [
+      'the count, recomputed from the scan',
+      JSON.stringify(countTokens(JSON.parse(readFileSync(SCAN, 'utf8')) as Scan)) === JSON.stringify(recorded),
+    ],
+    ['its victims = the cases in the scan', recorded.victims === fixtureFile.casesFound],
+    [
+      "its count off PancakeSwap's default list = the README's",
+      recorded.offPancakeSwapDefaultList === fixtureFile.defaultList?.casesOffList,
+    ],
+  ];
+  for (const [what, good] of checks) {
+    if (good) ok++;
+    else fail(`${COUNT}: ${what}`);
+  }
+  console.log(`${COUNT}\n  the count re-computed: ${checks.length} checks`);
 }
 
 console.log(`${ok} checks passed, ${bad} failed`);

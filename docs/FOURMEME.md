@@ -4,6 +4,8 @@
 
 Ordinary traders' order sizes, limits and fills stay encrypted. When the wallet that created the token trades, its fills become public at settlement.
 
+**All 131 victims in our 24-hour scan of sandwich attacks were trading a token other than BNB, a stablecoin, ETH or BTCB.** The scan covers PancakeSwap V2 only, from 21 Dec 2026 14:19 to 22 Dec 2026 14:19 UTC, blocks 140655652 to 140847572. [What that number does and doesn't show](#the-number-at-the-top).
+
 **Status, 24 Dec 2026:** live on BSC testnet, with its own finalized vault and two settled batches between our own wallets. Its page is `/meme` ([web/app/meme/page.tsx](../web/app/meme/page.tsx)), which reuses the Trade page's components. Nothing calls `update()` all the time yet, so the market is often paused, and the page then says so and why. The token is FTMEME, launched with OpenFour's official developer toolkit, on our own testnet fork. It has no value and is not a token on four.meme.
 
 | Part                                                     | State                                                                                                                    |
@@ -13,6 +15,47 @@ Ordinary traders' order sizes, limits and fills stay encrypted. When the wallet 
 | Two settled batches                                      | Live, between our own wallets ([trades.json](../evidence/data/fourmeme/trades.json))                                     |
 | The same contracts against the real token, pool and feed | Checked on a local copy of testnet ([local-copy-check.json](../evidence/data/fourmeme/local-copy-check.json)); no orders |
 | BNB price, pool and OpenFour contracts in the tests      | Mocks                                                                                                                    |
+
+## Who it is for
+
+**Someone holding a large amount of a token that trades in one small pool.** On a public exchange, their swap shows the token, the direction, the amount and the worst price they accept, before it is final. A bot can trade just ahead of it, and anyone can follow a known wallet. On Fathom the size and the price limit are encrypted, and stay so after the trade.
+
+**Everyone else who holds that token** has the opposite worry: the wallet that created it selling without anyone noticing. So this market treats that one wallet differently, and publishes its fills.
+
+- **For Four.meme:** OpenFour records who created each token and where it trades after graduation. The market reads both on chain instead of asking us. On testnet, the OpenFour contracts it reads are our own fork.
+- **For BNB Chain:** its own Privacy Whitepaper lists order intent, size and timing as sensitive in trading. The quotes and links are in the [README](../README.md#why-bnb-chain). Neither BNB Chain nor Four.meme endorses Fathom.
+
+### The number at the top
+
+[sandwich-tokens.ts](../evidence/fourmeme/sandwich-tokens.ts) counts it from the [recorded scan](../evidence/fixtures/sandwiches.json), and `pnpm verify` recomputes it. The result, with every token, is in [sandwich-tokens.json](../evidence/data/fourmeme/sandwich-tokens.json).
+
+| Question                                                          | Answer                                                                  |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Victims trading a token other than BNB, a stablecoin, ETH or BTCB | **131 of 131**, in 46 different tokens                                  |
+| Victims who were buying that token                                | 130 of 131                                                              |
+| Excluded tokens, by address                                       | WBNB, ETH, BTCB, USDT, USDC, BUSD, DAI, FDUSD, USD1, USDe, TUSD, lisUSD |
+| A second test, by price: tokens between $0.90 and $1.10           | None. The highest price was $4.03, so none is BNB, ETH or BTCB either   |
+| Does it agree with the README's number?                           | Yes: the same 131 are the ones outside PancakeSwap's default list       |
+| Zero-loss cases, kept apart                                       | 11, all in such tokens too                                              |
+
+The two numbers are not independent. PancakeSwap's default list already contains WBNB, ETH, BTCB, USDT, USDC, BUSD and DAI, so a token outside it cannot be one of those.
+
+What it doesn't show:
+
+- **It is one day on one exchange.** Trades on PancakeSwap V3 and elsewhere are not in it, nor are pools without a WBNB or stablecoin side.
+- **It says nothing about where those tokens were launched.** We did not check, and don't claim they came from Four.meme.
+- **It is not a rate.** We did not count how many trades in these tokens were left alone.
+- **The losses were small:** $4.29 on average, $562.31 in total. Four tokens account for 48 of the 131 cases.
+
+## How it works
+
+1. A token graduates from OpenFour's bonding curve to its PancakeSwap V2 pool.
+2. A holder wraps tokens ([MemeWrapper](../contracts/meme/MemeWrapper.sol)) and deposits them in the vault ([FathomVault](../contracts/FathomVault.sol)). The amount wrapped is public; the balance after that is encrypted.
+3. They place an order. The browser encrypts the size and the limit first.
+4. After 5 minutes the batch closes, and anyone can settle it, once. The market ([FathomMemeMarket](../contracts/meme/FathomMemeMarket.sol)) matches the encrypted orders at one price from [MemePriceFeed](../contracts/meme/MemePriceFeed.sol).
+5. Each trader can decrypt their own fill. If the trader is the creator's wallet, the settlement also marks that fill as readable by anyone. The amount itself then comes from Zama's public decryption.
+
+The price comes from the pool and Chainlink, never from the orders. So total demand and supply are not published ([why](../README.md#how-it-works)).
 
 ## What is private and what is public
 
@@ -31,6 +74,22 @@ Ordinary traders' order sizes, limits and fills stay encrypted. When the wallet 
 - **Fathom does not prevent rug pulls.** It makes one known wallet's fills visible, and only for trades made on Fathom.
 - **A public creator fill says something about the others.** Buys and sells in a batch add up to the same volume. If the creator is the only seller, the batch's total bought is public, and with one buyer that buyer's fill is too.
 - **An insider can exit quietly.** Anyone who is not the creator wallet, a large early holder included, sells here without showing the amount. The side and the address still show.
+
+### Ways to misuse it
+
+- **The creator sells through a second wallet, or through friends.** Not stopped. Holders should watch transfers out of the creator's wallet, which are public.
+- **An early holder leaves quietly.** Not stopped, and Fathom makes it easier than a public pool does: others see a sell order from that address, not its size.
+- **Someone pushes the price before a settlement.** Possible, and cheap in a small pool. [The costs are below](#what-moving-the-price-costs).
+- **Someone fills a batch with tiny orders.** A batch takes 6 orders per side. A wallet can place one per side, but one person can use several wallets. The others wait 5 minutes for the next batch.
+- **Someone probes for other people's limits with small orders.** An order below 2,000,000 tokens counts as zero, so each probe needs at least that much and a fill at the batch price.
+
+### Check it yourself
+
+`pnpm verify` needs no key and checks all of this on BSC testnet. By hand, through any BSC testnet RPC:
+
+- `creator()`, `core()` and `memecoin()` on the market say whose fills become public, and where that was read from.
+- `finalized()` on the vault is true and `owner()` is the zero address, so nobody can add another market or token.
+- For a fill's handle, from `orderHandles(orderId)`, Zama's access contract answers `isAllowedForDecryption(handle)`: true for the creator's fill, false for everyone else's.
 
 ## The link to OpenFour is enforced on chain
 
@@ -127,6 +186,29 @@ For mainnet, pool size alone is not the whole answer. With nobody trading agains
 
 We did not add a rule that stops settlement when the pool price is far from the average. It would let anyone block settlement by pushing the pool.
 
+## Prior work, and what is different here
+
+- **Commit-reveal launches** hide a bid until a reveal step, and then everyone can read it. Here an ordinary trader's size, limit and fill are not revealed after the trade either.
+- **Private transaction relays** keep a swap out of public view until it is in a block. The amount is public from then on.
+- **Batch auctions** give everyone in a batch one price, so being first in the batch gets nobody a better one. Fathom does that too, on encrypted orders.
+- **What this market adds** is one rule for one wallet: the token's creator, read on chain from OpenFour, trades with public fills while everyone else's stay encrypted.
+
+## Known limitations
+
+- **Testnet only.** The token has no value. Zama is on BSC testnet and [plans mainnet for Q1 2027](https://www.zama.org/post/zama-is-now-multichain-bringing-confidentiality-to-the-bnb-chain-ecosystem).
+- **Only tokens that graduated to a PancakeSwap V2 pool,** through an OpenFour core. Not a token still on the bonding curve: that price can be moved inside one transaction.
+- **It needs regular `update()` calls** and someone on the other side. Nothing runs all the time yet, so it is often paused.
+- **Our pool is tiny,** about $45 on its BNB side, so its price is easy to move.
+- **The creator rule covers one address.** It is fixed when the market is deployed, and does not follow a later change of creator.
+- **Decryption depends on Zama's testnet.** On 24 Dec it did not decrypt that day's values for hours. Orders and settlement carried on.
+- **No outside audit.**
+
+## Next milestone, not built: a market at graduation
+
+Today we deploy each market by hand. The next step is a factory contract that anyone can call once a token has graduated. It would deploy the wrapper, the price adapter, a vault and the market, and finalize the vault. OpenFour's core address would be fixed in the factory. The constructor checks above already refuse a token that isn't from OpenFour, hasn't graduated or has the wrong pool, so the caller would not need to be trusted.
+
+Still to solve: choosing `rate()` for each token's supply and price; how many transactions the deployment needs; a minimum pool size, because a small pool's price is cheap to move; and who pays for `update()`. The first price needs at least 30 minutes of history. If OpenFour called the factory itself at graduation, the market would open without anyone asking. That needs Four.meme's agreement, and we have not asked for it.
+
 ## Tests
 
 `npx hardhat test test/meme/*.ts` (local, FHE mock).
@@ -145,6 +227,8 @@ We did not add a rule that stops settlement when the pool price is far from the 
 
 **Compute cost (mock).** A full 6 + 6 settlement with the creator on both sides uses 16,277,704 HCU of the 20,000,000 limit and a depth of 3,284,000 of 5,000,000. Real gas from testnet receipts is in [GAS.md](GAS.md#fourmeme-market-measured-gas).
 
-## Credit
+## Licences and credit
+
+The repo's [LICENSE](../LICENSE) is BSD 3-Clause Clear and comes with Zama's Hardhat template. Fathom's own contract files carry MIT headers.
 
 The token was launched with the scripts and contracts of [openfour-docs](https://github.com/four-meme-community/openfour-docs) (commit 079a45e). That repo has no licence file; its contract files carry MIT headers. We copied only the signatures in [IOpenFour.sol](../contracts/interfaces/IOpenFour.sol). Our own two-wallet script that bought the sale out is in [evidence/fourmeme/buy-ftmeme.js](../evidence/fourmeme/buy-ftmeme.js).
