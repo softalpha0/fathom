@@ -161,3 +161,7 @@ Every handle written for a trader is allowed to that trader with `FHE.allow`. Te
 - [docs/BOTS.md](docs/BOTS.md): the demo bot, where it runs, and how only one runs at a time
 - [docs/HOSTING.md](docs/HOSTING.md): how the web app is hosted, and its settings
 - [PRD.md](PRD.md): what Fathom is meant to do
+
+## Licence
+
+This repo started from Zama's [fhevm-hardhat-template](https://github.com/zama-ai/fhevm-hardhat-template) (BSD 3-Clause Clear), and [LICENSE](LICENSE) keeps its text and copyright line. Fathom's own contract files carry MIT headers. So does [FHECounter.sol](contracts/day1/FHECounter.sol), the template's example, which we kept unchanged for the Day 1 checks.
