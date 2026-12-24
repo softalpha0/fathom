@@ -8,6 +8,10 @@ import { isNotReady, NotReadyError } from './not-ready';
 
 export const ZERO_HANDLE = `0x${'0'.repeat(64)}` as Hex;
 
+/** Shown for the whole of a decryption. The SDK does not say when the wallet has signed, so it is true before and after. */
+export const DECRYPTING =
+  "Sign in your wallet if it asks. Zama's testnet then decrypts your value, which can take up to two minutes.";
+
 export async function encryptValues(
   sdk: ZamaSDK,
   contractAddress: Address,
