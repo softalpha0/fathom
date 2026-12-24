@@ -38,6 +38,7 @@ const live = (over: Partial<BotReport> = {}): BotReport => ({
   lastSettled: null,
   lastOrder: null,
   hasGas: true,
+  balanceReadAt: null,
   usage: { rssMb: 1, peakRssMb: 1, cpuSeconds: 1 },
   ...over,
 });

@@ -30,7 +30,7 @@ jobs:
         run: pnpm test:attacks
       - name: Reference matcher (100 random batches)
         run: pnpm test:reference
-      - name: Demo bot (one bot per wallet, clean shutdown, read-only status)
+      - name: Demo bot (one bot per wallet, clean shutdown, read-only status, trades while Zama is slow)
         run: pnpm test:bots
       - name: Site message when Zama's testnet is slow to decrypt
         run: node --test test/DecryptNotReady.ts

@@ -21,6 +21,7 @@ export function serveStatus(live: Live, port: number) {
       lastSettled: live.lastSettled,
       lastOrder: live.lastOrder,
       hasGas: live.hasGas,
+      balanceReadAt: live.balanceReadAt,
       usage: {
         rssMb: Math.round(process.memoryUsage().rss / 1e6),
         peakRssMb: Math.round((process.resourceUsage().maxRSS * 1024) / 1e6),

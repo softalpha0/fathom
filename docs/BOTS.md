@@ -6,7 +6,7 @@ What it does, on every poll (10 s):
 
 - **Settles** every closed batch of the last 2 hours that has orders and is not settled yet. Anyone can settle; the bot just does it promptly.
 - **Counter-orders.** When someone else has an order in the open batch, it places one order of 0.1 cWBNBMock on the other side, so that order has something to match. Its sell limit is the lowest tick and its buy limit is above the top tick, so it always takes the reference price. Its size is encrypted like everyone else's. It never places more than one order per side per batch (the contract refuses a second one too), and none in a batch's last 45 seconds.
-- **Tops up** its own vault from the open-mint test tokens when it holds less than 1 cWBNBMock or 1,000 cUSDCMock.
+- **Tops up** its own vault from the open-mint test tokens when it holds less than 1 cWBNBMock or 1,000 cUSDCMock. It checks every 15 minutes, beside its trading (next section).
 - **Logs** each action with a timestamp and the transaction link.
 
 ```
@@ -14,6 +14,17 @@ pnpm bots            # loop for BOT_MINUTES (default 55)
 pnpm bots --once     # one pass: settle what is closed, answer what is open, then exit
 pnpm bots --forever  # no end, with /status: the always-on mode, for Railway
 ```
+
+## When Zama's testnet is slow
+
+On 24 Dec 2026 Zama's testnet stopped decrypting new values. The bot then checked its own balance inside its loop, so each failed check skipped a round, and it stopped trading. Now nothing in the loop waits for Zama ([trader.ts](../scripts/bots/trader.ts)):
+
+- **The loop** settles, answers orders, and makes a deposit if one is ready. It is the only part that sends transactions, one at a time.
+- **The balance check** runs beside it, one at a time, and only reads. It is cancelled after 4 minutes. If a balance can't be read, the bot logs it, deposits nothing, and looks again 15 minutes later. It never deposits on a guess: meanwhile its orders shrink, on chain, to what its balance covers.
+- **Encrypting the next orders** runs beside it too, because that also needs the relayer. If it stalls, the bot still settles, and still sends an order it has ready.
+- **When the bot stops,** both are cancelled. They send nothing, so nothing is left half done.
+
+`/status` shows the last successful balance check as `balanceReadAt`. An old one doesn't make the bot offline: `lastPollAt` alone decides that.
 
 ## One bot per wallet
 
@@ -25,7 +36,7 @@ Two bots on one wallet would send transactions with clashing nonces, so only one
 - **A clean stop.** On SIGTERM the bot finishes the transaction it is waiting for, starts no other and releases the lock. If Railway kills it first, the lock expires.
 - **The wallet.** The bot runs only with the key of its own wallet, [0xc704…80aC](https://testnet.bscscan.com/address/0xc70480a285035C5B630561e2945b8F57749c80aC). It refuses every other key, the deployer's included.
 
-These rules are tested in [test/bots/bots.ts](../test/bots/bots.ts) (`pnpm test:bots`).
+These rules are tested in [test/bots/bots.ts](../test/bots/bots.ts), and trading with a slow relayer in [test/bots/trader.ts](../test/bots/trader.ts) (`pnpm test:bots`).
 
 ## GitHub Actions: the manual backup
 

@@ -8,6 +8,8 @@
 //     second one too). Its sizes are encrypted like everyone else's.
 //   - Keeps its own vault balance topped up from the open-mint test tokens.
 //
+// What it does is in trader.ts. Nothing here waits for Zama's relayer: a slow one delays top-ups, not trading.
+//
 // Modes:  pnpm bots              loop for BOT_MINUTES (default 55), polling every 10 s
 //         pnpm bots --once       one pass, for a scheduler
 //         pnpm bots --forever    no end, with /status: the always-on bot on Railway (docs/BOTS.md)
@@ -17,7 +19,6 @@
 import { randomBytes } from 'node:crypto';
 
 import type { Address, Hex } from 'viem';
-import { parseEther } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
 import { type BotReport, BOT_SERVICE } from '../../web/lib/bot-status.ts';
@@ -26,6 +27,7 @@ import {
   chainNow,
   decrypt,
   deposit,
+  encryptDeposit,
   encryptOrder,
   loadDeployment,
   read,
@@ -38,19 +40,15 @@ import { lifecycle, Stopping } from './lifecycle.ts';
 import { acquireLock, type Lock } from './lock.ts';
 import { PASS_MS, passLimit, type PassLimit } from './pass-limit.ts';
 import { serveStatus } from './status.ts';
+import { createTrader } from './trader.ts';
 
 const forever = process.argv.includes('--forever');
 const once = process.argv.includes('--once');
 const MINUTES = Number(process.env.BOT_MINUTES ?? 55);
 const POLL_MS = 10_000;
-const LOOKBACK = BigInt(process.env.BOT_LOOKBACK ?? 24); // closed batches checked for settlement: 2 hours
 const SIZE = 100_000n; // 0.1 cWBNBMock per counter-order
 const BUY_TICK = 255; // a buy above the top tick is always eligible
 const SELL_TICK = 0; // a sell at tick 0 is always eligible
-const MIN_LEFT = 45n; // seconds left in a batch to still place a counter-order
-const LOW = { base: 1_000_000n, quote: 1_000_000_000n }; // top up below 1 cWBNBMock / 1,000 cUSDCMock
-const TOP_UP = { base: 3_000_000n, quote: 3_000_000_000n };
-const MIN_TBNB = parseEther('0.01');
 
 const log = (msg: string) => {
   console.log(`${new Date().toISOString()} ${msg}`);
@@ -80,9 +78,12 @@ const live: Omit<BotReport, 'now' | 'usage'> = {
   lastSettled: null,
   lastOrder: null,
   hasGas: null,
+  balanceReadAt: null,
 };
+let cancelBackground: () => void = () => undefined;
 const life = lifecycle((signal) => {
   live.state = 'stopping';
+  cancelBackground();
   log(`${signal}: finishing the current transaction, starting no other`);
 });
 let lock: Lock | undefined;
@@ -146,102 +147,48 @@ const bot = await start();
 bot.send = life.guard(bot.send, maySend);
 log(`bot ${me} on market ${market.address}, ${forever ? 'always on' : once ? 'one pass' : `${MINUTES} min`}`);
 
-/** `send` simulates first, so a refusal (for example PriceOutsideLadder) costs no gas: log it and go on. */
-async function trySend(fn: string, args: readonly unknown[], label: string) {
-  try {
-    await bot.send(market.address, market.abi, fn, args, label);
-    return true;
-  } catch (e) {
-    log(`skip ${label}: ${(e as { shortMessage?: string }).shortMessage ?? (e as Error).message.split('\n')[0]}`);
-    return false;
-  }
-}
-
-async function settleClosed() {
-  const current = await read<bigint>(market, 'currentBatch');
-  for (let b = current - 1n; b >= 0n && b >= current - LOOKBACK && !life.stopping(); b--) {
-    const [settled, , buys, sells] = await read<[boolean, bigint, bigint[], bigint[]]>(market, 'batchInfo', [b]);
-    if (settled || buys.length + sells.length === 0) continue;
-    if (await trySend('settle', [b], `settle batch ${b} (${buys.length} buys, ${sells.length} sells)`)) {
-      live.lastSettled = { batch: b.toString(), at: new Date().toISOString() };
-      log(`settled batch ${b}`);
-    }
-  }
-}
-
-// Orders are encrypted ahead of time: encryption takes longer than a batch's last minute.
-const ready: { buy?: Awaited<ReturnType<typeof encryptOrder>>; sell?: Awaited<ReturnType<typeof encryptOrder>> } = {};
-async function prepare() {
-  if (life.stopping()) return;
-  ready.buy ??= await encryptOrder(bot, market, SIZE, BUY_TICK);
-  ready.sell ??= await encryptOrder(bot, market, SIZE, SELL_TICK);
-}
-
-async function counterOrders() {
-  const batch = await read<bigint>(market, 'currentBatch');
-  const left = (await read<bigint>(market, 'batchClosesAt', [batch])) - (await chainNow());
-  const [, , buys, sells] = await read<[boolean, bigint, bigint[], bigint[]]>(market, 'batchInfo', [batch]);
-  const others = async (ids: bigint[]) => {
-    let n = 0;
-    for (const id of ids) {
-      const [trader] = await read<[Address, bigint, boolean, boolean]>(market, 'orderInfo', [id]);
-      if (trader.toLowerCase() !== me.toLowerCase()) n++;
-    }
-    return n;
-  };
-  // Someone else buys: the bot sells, and the other way round.
-  for (const [theirs, isBuy] of [
-    [buys, false],
-    [sells, true],
-  ] as const) {
-    if ((await others(theirs)) === 0) continue;
-    if (await read<boolean>(market, 'hasOrdered', [batch, me, isBuy])) continue;
-    if (left < MIN_LEFT) {
-      log(`batch ${batch}: ${left} s left, too late for a counter-order`);
-      continue;
-    }
-    await prepare();
-    const order = isBuy ? ready.buy : ready.sell;
-    if (!order) continue;
-    try {
-      const placed = await sendOrder(
-        bot,
-        `counter-order: ${isBuy ? 'buy' : 'sell'} in batch ${batch}`,
-        market,
-        isBuy,
-        order,
-      );
-      live.lastOrder = { batch: placed.batch.toString(), at: new Date().toISOString() };
-      log(`batch ${placed.batch}: ${isBuy ? 'buy' : 'sell'} order ${placed.id} placed`);
-    } catch (e) {
-      log(`counter-order refused: ${(e as Error).message.split('\n')[0]}`);
-    }
-    if (isBuy) ready.buy = undefined;
-    else ready.sell = undefined;
-  }
-}
-
-async function topUp() {
-  const tbnb = await publicClient.getBalance({ address: me });
-  live.hasGas = tbnb >= MIN_TBNB;
-  if (tbnb < MIN_TBNB) log(`LOW tBNB: ${Number(tbnb) / 1e18} (needs at least ${Number(MIN_TBNB) / 1e18})`);
-  for (const asset of ['base', 'quote'] as const) {
-    const h = await read<Hex>(vault, 'balanceOf', [me, TOKENS[asset].wrapper]);
-    const balance = BigInt(h) === 0n ? 0n : await decrypt(bot, h, vault.address);
-    if (balance >= LOW[asset]) continue;
-    log(`${TOKENS[asset].name} vault balance ${balance} is low: depositing ${TOP_UP[asset]}`);
-    await deposit(bot, 'bot', vault, asset, TOP_UP[asset]);
-  }
-}
-
-async function pass() {
-  await settleClosed();
-  await counterOrders();
-}
+const trader = createTrader({
+  me,
+  live,
+  log,
+  stopping: life.stopping,
+  chain: {
+    now: chainNow,
+    gas: () => publicClient.getBalance({ address: me }),
+    currentBatch: () => read<bigint>(market, 'currentBatch'),
+    closesAt: (b) => read<bigint>(market, 'batchClosesAt', [b]),
+    batch: async (b) => {
+      const [settled, , buys, sells] = await read<[boolean, bigint, bigint[], bigint[]]>(market, 'batchInfo', [b]);
+      return { settled, buys, sells };
+    },
+    trader: async (id) => (await read<[Address, bigint, boolean, boolean]>(market, 'orderInfo', [id]))[0],
+    hasOrdered: (b, isBuy) => read<boolean>(market, 'hasOrdered', [b, me, isBuy]),
+    settle: async (b, label) => {
+      await bot.send(market.address, market.abi, 'settle', [b], label);
+    },
+    place: (isBuy, encrypted, label) =>
+      sendOrder(bot, label, market, isBuy, encrypted as Awaited<ReturnType<typeof encryptOrder>>),
+    balanceHandle: (asset) => read<Hex>(vault, 'balanceOf', [me, TOKENS[asset].wrapper]),
+    deposit: (asset, amount, encrypted) =>
+      deposit(bot, 'bot', vault, asset, amount, encrypted as Awaited<ReturnType<typeof encryptDeposit>>),
+  },
+  relayer: {
+    encryptOrder: (isBuy, signal) => encryptOrder(bot, market, SIZE, isBuy ? BUY_TICK : SELL_TICK, signal),
+    decryptBalance: (handle, signal) => decrypt(bot, handle, vault.address, signal),
+    encryptDeposit: (amount, signal) => encryptDeposit(bot, vault, amount, signal),
+  },
+});
+cancelBackground = trader.cancel;
+if (life.stopping()) trader.cancel();
 
 if (once) {
-  await topUp();
-  await pass();
+  await trader.checkGas();
+  // Settles first. Then, one after the other, what a loop does beside its rounds. Each has a time limit.
+  await trader.round();
+  await trader.encryptOrders();
+  await trader.round();
+  await trader.checkBalance();
+  while (trader.depositsLeft() > 0 && !life.stopping()) await trader.depositOne();
   finish('done');
 }
 
@@ -256,7 +203,7 @@ if (forever)
   }, 60_000).unref();
 
 const end = forever ? Infinity : Date.now() + MINUTES * 60_000;
-let lastTopUp = 0;
+let lastGasCheck = 0;
 while (Date.now() < end && !life.stopping()) {
   passStarted = Date.now();
   if (lock && !lock.held()) {
@@ -269,18 +216,18 @@ while (Date.now() < end && !life.stopping()) {
     limit.start(passStarted);
   }
   try {
-    if (Date.now() - lastTopUp > 15 * 60_000) {
-      await topUp();
-      lastTopUp = Date.now();
+    if (Date.now() - lastGasCheck > 15 * 60_000) {
+      await trader.checkGas();
+      lastGasCheck = Date.now();
     }
-    await pass();
-    await prepare();
+    await trader.round();
     live.lastPollAt = new Date().toISOString();
     if (live.state === 'starting') live.state = 'online';
   } catch (e) {
     // One failed read or send must not end the run: log it and try again on the next poll.
     if (!(e instanceof Stopping)) log(`error: ${(e as Error).message.split('\n')[0]}`);
   }
+  trader.background();
   await life.sleep(POLL_MS);
 }
 finish('done');

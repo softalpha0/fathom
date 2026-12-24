@@ -111,6 +111,7 @@ await guard('bot', async () => {
       return;
     }
     line(isPolling(r), `always-on bot: ${r.state}, last poll ${r.lastPollAt ?? 'none yet'}, up since ${r.startedAt}`);
+    console.log(`     its own balance last read: ${r.balanceReadAt ?? 'not since it started'}`);
     return;
   }
   const repo =
