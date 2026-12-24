@@ -29,7 +29,8 @@ export default function Home() {
           <h1>Trade on BNB Chain without showing your order.</h1>
           <p className="lead">
             Fathom is a batch market where your order size, your price limit and your balance stay encrypted on chain
-            (Zama FHE). Bots can&apos;t see what you&apos;re about to trade, so they can&apos;t trade in front of you.
+            (Zama FHE). Bots can&apos;t read an order&apos;s size or price limit, so they can&apos;t trade in front of
+            you.
           </p>
           <div className="acts">
             <Link href="/trade" className="btn arrow">
@@ -60,6 +61,7 @@ export default function Home() {
               <p>Anyone watching the chain read this from the transaction before it was mined:</p>
               <Facts
                 rows={[
+                  ['Trader', 'the wallet address'],
                   ['Direction', read.direction.replace('->', '→')],
                   ['Receives exactly', readable(read.fixedAmount)],
                   ['Pays at most', `${readable(read.limit, 5)} (${readable(read.slippageAllowed)})`],
@@ -117,6 +119,7 @@ export default function Home() {
               <p>Anyone watching the chain reads this from the order transaction:</p>
               <Facts
                 rows={[
+                  ['Trader', 'the wallet address'],
                   ['Direction', fat.observerReadsFromCalldata.direction],
                   ['Size', <Cipher key="size" note={`${fat.observerReadsFromCalldata.size}, ${sizeHandle}`} />],
                   ['Limit', <Cipher key="limit" note={`${fat.observerReadsFromCalldata.limit}, ${limitHandle}`} />],

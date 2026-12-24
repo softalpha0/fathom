@@ -5,7 +5,7 @@
 import { useState } from 'react';
 
 import recorded from '@/generated/recorded-order.json';
-import { txUrl } from '@/lib/config';
+import { short, txUrl } from '@/lib/config';
 import { utc } from '@/lib/readable';
 
 import { Cipher } from './Cipher';
@@ -35,6 +35,10 @@ export function HeroOrder() {
         </div>
       </div>
       <dl aria-live="polite">
+        <div>
+          <dt>Trader</dt>
+          <dd className="mono">{short(order.trader)}</dd>
+        </div>
         <div>
           <dt>Side</dt>
           <dd>

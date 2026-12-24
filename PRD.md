@@ -1,6 +1,6 @@
 # Fathom: product requirements
 
-**Private execution for BNB Chain.** Traders place orders whose size and limit price are encrypted with Zama FHE. Fathom matches them on encrypted data, so no bot, copy-trader or front-runner can see an order before it fills.
+**Private execution for BNB Chain.** Traders place orders whose size and limit price are encrypted with Zama FHE. Fathom matches them on encrypted data, so no bot, copy-trader or front-runner can read an order's size or price limit.
 
 - Hackathon: BNB Privacy Hackathon (HackQuest), **Zama track: Confidential Onchain Finance**
 - Deadline: **Fri 15 Jan 2027, 23:59 UTC** (00:59 Sat 16 Jan, Lagos). Internal freeze: **Wed 13 Jan**.
@@ -93,9 +93,9 @@ Only the fact that a batch settled is public. `Q` stays encrypted.
 
 | Party | Sees | Cannot see |
 |---|---|---|
-| **Trader** | Own balances, orders, fills (user decryption) | Anyone else's orders |
-| **Counterparty** | Own fill only | Who they traded with, other orders |
-| **Public / bots** | That a deposit, order or batch happened; side (MVP); mode-B clearing price | Sizes, limits, fills, balances, the order book |
+| **Trader** | Own balances, orders, fills (user decryption) | Anyone else's sizes, limits and fills |
+| **Counterparty** | Own fill, and everything the public sees. Addresses and sides are public, so in a small batch traders can work out who they traded with | Other orders' sizes, limits and fills |
+| **Public / bots** | The trader's address; that a deposit, order or batch happened; side (MVP); mode-B clearing price | Sizes, limits, fills, balances, the order book |
 | **Auditor** | Fills and balances the trader shares with `grantAuditor` | Anything not shared, and no right to spend |
 | **Fathom operator** | Same as the public | No master key, and no decryption of user data |
 
