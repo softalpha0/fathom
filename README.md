@@ -4,7 +4,7 @@
 
 **Live app: [fathom-ten-xi.vercel.app](https://fathom-ten-xi.vercel.app/)** (BSC testnet; [see a recorded order](https://fathom-ten-xi.vercel.app/#recorded-order) without a wallet)
 
-**Private execution for BNB Chain.** Traders deposit into a vault and place orders whose size and limit price are encrypted with Zama FHE. Fathom matches them on the encrypted values in sealed batches, so no bot, copy-trader or front-runner can read an order before it fills.
+**Private execution for BNB Chain.** Traders deposit into a vault and place orders whose size and limit price are encrypted with Zama FHE. Fathom matches them on the encrypted values in sealed batches, so no bot, copy-trader or front-runner can read an order's size or price limit.
 
 Built for the BNB Privacy Hackathon (Zama track), live on **BSC testnet (chain 97)**. Testnet only: the tokens are test mocks with no value.
 
@@ -64,7 +64,15 @@ The market trades cWBNBMock against Zama's cUSDCMock, both ERC-7984 confidential
 
 **On BSC mainnet** ([evidence/fixtures/sandwiches.json](evidence/fixtures/sandwiches.json), pulled by `pnpm fixtures:sandwiches` from public RPCs, read-only). In block 140834630 a trader swapped 0.942353 WBNB for 空气币 in the PancakeSwap V2 pool [`0x6dbf…634d`](https://bscscan.com/address/0x6dbf0e5c6d12daa8440b11c7d682baa4e969634d). A bot bought just before ([front-run](https://bscscan.com/tx/0x853f6bea1c1f08412f6093341996940cb76e86af2f1cb7f55a86245103473ec1)) and sold just after ([back-run](https://bscscan.com/tx/0xad95058efca656c7d8c955a40575bdfecf9590dbb1232a491d75b36b5d789553)). The [victim](https://bscscan.com/tx/0x46fa18a0b6956271f800e5fbf45576cf9446766303c081f579d6d9913a301c7d) got 4,364,265.9 tokens instead of the 4,545,968.8 the pool would have paid without the front-run: 181,702.9 fewer, about $16.09 (constant product with the 0.25% fee, at the reserves before the front-run; WBNB priced from the PancakeSwap WBNB/USDT pool). Our own scan covers PancakeSwap V2 only: 24 hours, 21 Dec 2026 14:19 to 22 Dec 2026 14:19 UTC, blocks 140655652 to 140847572. It found 131 such cases, $562.31 in total. All 131 involved tokens outside PancakeSwap's default list (the [list](https://tokens.pancakeswap.finance/pancakeswap-default.json), v2.16.10, 13 BSC tokens). Pools without a stablecoin or WBNB side are not scanned, so this is one day of one venue, not a market-wide figure. Separately, 11 cases matched the pattern with a loss under $0.005; they are listed in the fixture and not counted.
 
-**Two traders** ([evidence/data/two-traders.json](evidence/data/two-traders.json), `pnpm two-traders`). On the public side, the calldata of a real router swap from that scan shows the tokens, the direction, the amount and the trader's limit. In the case shown (block 140781503, DOYR/WBNB) the trader fixed the amount to receive, 1,365,326.27 DOYR, and set a maximum to pay of 0.54665 WBNB. They paid 0.54656 WBNB; before the front-run the same tokens would have cost 0.52062 WBNB. The loss is $11.22, worked out as for every case in the scan: the tokens the payment would have bought minus the tokens received, valued at the pool's price before the front-run. Counted as extra cost, it is 0.02595 WBNB, or $11.37. This is the largest of the 9 cases whose victim called the PancakeSwap V2 router, the ones whose terms we can decode. It is larger than typical: the average across all 131 is $4.29 and the median $2.81. That is all a bot needs. On Fathom, the [testnet order](https://testnet.bscscan.com/tx/0x763f5706c14074e755db66426c6f1e9586a1625182074b9b87b9b5c0a5dbf32c) shows only its side; size and limit are ciphertext handles, and every order in the batch fills at one price. The Fathom order is a different testnet order, not a replay of the mainnet one.
+**Two traders** ([evidence/data/two-traders.json](evidence/data/two-traders.json), `pnpm two-traders`). On the public side, the calldata of a real router swap from that scan shows the tokens, the direction, the amount and the trader's limit. In the case shown (block 140781503, DOYR/WBNB) the trader fixed the amount to receive, 1,365,326.27 DOYR, and set a maximum to pay of 0.54665 WBNB. They paid 0.54656 WBNB; before the front-run the same tokens would have cost 0.52062 WBNB. The loss is $11.22, worked out as for every case in the scan: the tokens the payment would have bought minus the tokens received, valued at the pool's price before the front-run. Counted as extra cost, it is 0.02595 WBNB, or $11.37. This is the largest of the 9 cases whose victim called the PancakeSwap V2 router, the ones whose terms we can decode. It is larger than typical: the average across all 131 is $4.29 and the median $2.81. That is all a bot needs. On Fathom, the [testnet order](https://testnet.bscscan.com/tx/0x763f5706c14074e755db66426c6f1e9586a1625182074b9b87b9b5c0a5dbf32c) shows only the trader's address and the side; size and limit are ciphertext handles, and every order in the batch fills at one price. The Fathom order is a different testnet order, not a replay of the mainnet one.
+
+## Why BNB Chain
+
+Both sources are from December 2026. Neither BNB Chain nor Zama endorses Fathom.
+
+- **BNB Chain names the problem.** Table 1 of its [Privacy Whitepaper](https://bnbchain.ghost.io/content/files/2026/12/1207_BNB_Chain_Privacy_Whitepaper.pdf) (page 4) lists what is sensitive in Trading: "Intent, route, size, timing, positions". The reason it gives: "Protect strategy from front-running, copy-trading and adverse selection". Of that list, Fathom hides an order's size and price limit, and the balances held in its vault. The side and the timing stay public ([what still leaks](#what-still-leaks)).
+- **Private funds are not enough.** Section 11.2 (page 24) is about BNB Chain's planned new L1, not BSC. It says that shielded funding "does not guarantee protection against front-running, sandwiching, or other forms of transaction-ordering abuse", and that hiding more before a transaction is included needs a separate mechanism. Fathom works on that part, on BSC: an order's size and price limit are encrypted, and every order in a batch gets one price.
+- **Zama names the user.** Its [post of 15 December](https://www.zama.org/post/zama-is-now-multichain-bringing-confidentiality-to-the-bnb-chain-ecosystem) on coming to BNB Chain lists who can build with it, including: "Trading venues: let traders and desks execute without signalling their positions."
 
 ## How it works
 
@@ -74,6 +82,8 @@ The market trades cWBNBMock against Zama's cUSDCMock, both ERC-7984 confidential
 - **Settlement.** Anyone can call `settle` once the batch closes, once. It reads the feed, rounds it to the nearest tick of the batch's ladder, and fills eligible volume `min(B, S)` at that price in time priority. Fills and balances are written encrypted.
 
 **Why batches, not a continuous book.** Every FHE operation costs HCU, and each transaction is capped at 20M HCU. A full 6 + 6 batch settles in one transaction (4,813,805 gas on testnet, 16,277,576 HCU in the mock; [docs/GAS.md](docs/GAS.md)). Within a batch every order gets the same price, so there is no ordering to front-run.
+
+**Why the price comes from Chainlink.** If the price came from the orders, publishing it would say something about total demand and supply. In Fathom, `settle` takes the price from Chainlink's BNB / USD feed, never from the orders. It adds up the buys and the sells that can trade at that price, but both totals stay encrypted, and the contract gives nobody the right to decrypt them, not even the traders in the batch ([FathomMarket.sol](contracts/FathomMarket.sol), `settle` and `_eligible`). What is public is the price and how many orders each side had. Each trader also learns their own fill, and a partly filled order tells its owner that the other side ran out. The cost: Fathom follows the market price and does not discover one.
 
 ## For the judges
 
@@ -87,13 +97,13 @@ The market trades cWBNBMock against Zama's cUSDCMock, both ERC-7984 confidential
 
 ## What stays encrypted and who can decrypt it
 
-| Party           | Sees                                                                         | Cannot see                                     |
-| --------------- | ---------------------------------------------------------------------------- | ---------------------------------------------- |
-| Trader          | Own balances, orders and fills (user decryption)                             | Anyone else's orders                           |
-| Counterparty    | Own fill only                                                                | Who they traded with, other orders             |
-| Public / bots   | That a deposit, order or settlement happened; the side; the settlement price | Sizes, limits, fills, balances, the order book |
-| Auditor         | Fills and balances a trader shares with `grantAuditor`                       | Anything not shared; no right to spend         |
-| Fathom deployer | Same as the public                                                           | No master key, no decryption of user data      |
+| Party           | Sees                                                                                                                                    | Cannot see                                     |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Trader          | Own balances, orders and fills (user decryption)                                                                                        | Anyone else's sizes, limits and fills          |
+| Counterparty    | Own fill, and everything the public sees. Addresses and sides are public, so in a small batch traders can work out who they traded with | Other orders' sizes, limits and fills          |
+| Public / bots   | The trader's address; that a deposit, order or settlement happened, and when; the side; the settlement price                            | Sizes, limits, fills, balances, the order book |
+| Auditor         | Fills and balances a trader shares with `grantAuditor`                                                                                  | Anything not shared; no right to spend         |
+| Fathom deployer | Same as the public                                                                                                                      | No master key, no decryption of user data      |
 
 Every handle written for a trader is allowed to that trader with `FHE.allow`. Tests in [test/attacks/07-acl.ts](test/attacks/07-acl.ts) check that the counterparty, the deployer and a stranger are denied.
 
@@ -106,7 +116,7 @@ Every handle written for a trader is allowed to that trader with `FHE.allow`. Te
 - **The settlement price** of each batch, and each batch's ladder.
 - **Wrapper amounts.** Wrapping the underlying ERC-20 into a confidential token, and unwrapping it, happen at the token wrapper, outside Fathom; the underlying amounts there are public.
 - **Wrapper observers.** Zama's confidential wrapper lets its owner add observers who can decrypt every holder's balance and every transfer amount ([Zama docs: Observers](https://docs.zama.org/protocol/tokens/confidential-wrapper)). This applies to cUSDCMock. cWBNBMock is our own test wrapper and has no observer.
-- **Small batches.** With one buyer and one seller, each learns roughly what the other did.
+- **Small batches.** With one buyer and one seller, each knows who the other is and learns roughly what they did. With a few more orders, traders can still narrow it down.
 
 ## Known limits
 
@@ -139,6 +149,7 @@ Every handle written for a trader is allowed to that trader with `FHE.allow`. Te
 
 - Hide the side with two-sided escrow.
 - "Dark first, lit fallback": route the unfilled rest to PancakeSwap.
+- Auditor access that expires. Today a grant lasts until the trader revokes it, and revoking stops new values only: an auditor can still decrypt the values they were already allowed to read.
 - More markets.
 - Mainnet once Zama supports BSC mainnet.
 
