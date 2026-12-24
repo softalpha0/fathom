@@ -5,7 +5,7 @@
 import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
 
 import recorded from '@/generated/recorded-order.json';
-import { REPO_URL, txUrl } from '@/lib/config';
+import { REPO_URL, short, txUrl } from '@/lib/config';
 import { utc } from '@/lib/readable';
 
 import { Cipher } from './Cipher';
@@ -37,6 +37,7 @@ const steps: Step[] = [
     when: alice.time,
     links: [{ href: txUrl(alice.tx), text: 'Order transaction' }],
     publicSide: [
+      ['Trader', short(alice.trader)],
       ['Side', alice.public.side],
       ['Size', handle(alice.public.calldataSize)],
       ['Limit', handle(alice.public.calldataLimit)],
@@ -56,6 +57,7 @@ const steps: Step[] = [
     when: bob.time,
     links: [{ href: txUrl(bob.tx), text: 'Order transaction' }],
     publicSide: [
+      ['Trader', short(bob.trader)],
       ['Side', bob.public.side],
       ['Size', handle(bob.public.calldataSize)],
       ['Limit', handle(bob.public.calldataLimit)],
@@ -65,7 +67,7 @@ const steps: Step[] = [
       ['Size', `${bob.decrypted.size} ${base}`],
       ['Limit', `accept at least $${bob.decrypted.limitPrice} per BNB`],
     ],
-    note: 'Bob sells less than Alice wants. Neither of them can see that, and neither can anyone else.',
+    note: 'Bob sells less than Alice wants. Nobody can read that from the orders. The two addresses are public, so in a batch this small both know who they trade with.',
   },
   {
     name: 'Settle',
