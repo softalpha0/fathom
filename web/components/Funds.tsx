@@ -16,7 +16,7 @@ import {
   wrapperAbi,
 } from '@/lib/config';
 import { DEFAULT_DEPOSIT, DEFAULT_DEPOSIT_ASSET } from '@/lib/defaults';
-import { decryptHandles, encryptValues } from '@/lib/fhe';
+import { DECRYPTING, decryptHandles, encryptValues } from '@/lib/fhe';
 import { useWallet } from '@/lib/wallet';
 
 import { Cipher } from './Cipher';
@@ -62,9 +62,10 @@ export function Funds({ refreshKey, onChange }: { refreshKey: number; onChange: 
   const decrypt = () =>
     reveal.run(async (step) => {
       if (!handles) return;
-      step('Sign the decryption request in your wallet (once per session)…');
+      step(DECRYPTING);
       const out = await decryptHandles(
         await sdk(),
+        'balance',
         ASSETS.map((a) => ({ handle: handles[a], contract: VAULT })),
       );
       setClear({ base: out.get(handles.base), quote: out.get(handles.quote) });

@@ -164,8 +164,30 @@ export const TOKENS = {
   base: { name: 'cWBNBMock', underlying: WBNB_MOCK, wrapper: CWBNB_MOCK, rate: 10n ** 12n },
 } as const;
 
-/** Mints test tokens (open faucet), wraps them, makes the vault an operator for a day, and deposits. */
-export async function deposit(p: Party, who: string, vault: Contract, asset: 'base' | 'quote', amount: bigint) {
+/** Encrypts the amount of one deposit. */
+export async function encryptDeposit(p: Party, vault: Contract, amount: bigint, signal?: AbortSignal) {
+  return p.sdk.encrypt(
+    {
+      values: [{ value: amount, type: 'euint64' }],
+      contractAddress: vault.address,
+      userAddress: p.account.address,
+    },
+    { signal },
+  );
+}
+
+/**
+ * Mints test tokens (open faucet), wraps them, makes the vault an operator for a day, and deposits. `encrypted`: the
+ * amount from encryptDeposit, for a caller that must not wait for the relayer here.
+ */
+export async function deposit(
+  p: Party,
+  who: string,
+  vault: Contract,
+  asset: 'base' | 'quote',
+  amount: bigint,
+  encrypted?: Awaited<ReturnType<typeof encryptDeposit>>,
+) {
   const t = TOKENS[asset];
   const underlying = amount * t.rate;
   await p.send(t.underlying, erc20, 'mint', [p.account.address, underlying], `${who}: mint ${t.name} underlying`);
@@ -173,11 +195,7 @@ export async function deposit(p: Party, who: string, vault: Contract, asset: 'ba
   await p.send(t.wrapper, wrapperAbi, 'wrap', [p.account.address, underlying], `${who}: wrap into ${t.name}`);
   const until = (await chainNow()) + ONE_DAY;
   await p.send(t.wrapper, wrapperAbi, 'setOperator', [vault.address, until], `${who}: setOperator(vault)`);
-  const { encryptedValues, inputProof } = await p.sdk.encrypt({
-    values: [{ value: amount, type: 'euint64' }],
-    contractAddress: vault.address,
-    userAddress: p.account.address,
-  });
+  const { encryptedValues, inputProof } = encrypted ?? (await encryptDeposit(p, vault, amount));
   await p.send(
     vault.address,
     vault.abi,
@@ -188,15 +206,18 @@ export async function deposit(p: Party, who: string, vault: Contract, asset: 'ba
 }
 
 /** Encrypts size and limit for one order. Slow next to sending it, so batches are encrypted before the window. */
-export async function encryptOrder(p: Party, market: Contract, size: bigint, tick: number) {
-  return p.sdk.encrypt({
-    values: [
-      { value: size, type: 'euint64' },
-      { value: BigInt(tick), type: 'euint8' },
-    ],
-    contractAddress: market.address,
-    userAddress: p.account.address,
-  });
+export async function encryptOrder(p: Party, market: Contract, size: bigint, tick: number, signal?: AbortSignal) {
+  return p.sdk.encrypt(
+    {
+      values: [
+        { value: size, type: 'euint64' },
+        { value: BigInt(tick), type: 'euint8' },
+      ],
+      contractAddress: market.address,
+      userAddress: p.account.address,
+    },
+    { signal },
+  );
 }
 
 export async function sendOrder(
@@ -266,8 +287,8 @@ export async function settleWhenClosed(p: Party, market: Contract, batch: bigint
   return { receipt, price: eventArgs(receipt, 'BatchSettled').price };
 }
 
-export async function decrypt(p: Party, handle: Hex, contractAddress: Address): Promise<bigint> {
-  const clear = await p.sdk.decryption.decryptValues([{ encryptedValue: handle, contractAddress }]);
+export async function decrypt(p: Party, handle: Hex, contractAddress: Address, signal?: AbortSignal): Promise<bigint> {
+  const clear = await p.sdk.decryption.decryptValues([{ encryptedValue: handle, contractAddress }], { signal });
   return BigInt(clear[handle] as bigint | number);
 }
 

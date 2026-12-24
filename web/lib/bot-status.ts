@@ -28,6 +28,11 @@ export interface BotReport {
   lastOrder: { batch: string; at: string } | null;
   /** False when the wallet has too little tBNB to trade. Null until the first reading. */
   hasGas: boolean | null;
+  /**
+   * The last time the bot could read its own balance, to top it up. Null until then. Old while Zama's testnet is slow,
+   * which does not stop the bot from trading, so it says nothing about being online.
+   */
+  balanceReadAt: string | null;
   usage: { rssMb: number; peakRssMb: number; cpuSeconds: number };
 }
 

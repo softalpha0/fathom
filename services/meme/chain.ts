@@ -2,7 +2,7 @@
 import { type Address, type Hex, zeroHash } from 'viem';
 
 import { artifact, connectKey, CUSDC_MOCK, publicClient, USDC_MOCK } from '../../scripts/lib/chain.ts';
-import { chainNow, decrypt, encryptOrder, read, sendOrder } from '../../scripts/demo/lib.ts';
+import { chainNow, decrypt, encryptDeposit, encryptOrder, read, sendOrder } from '../../scripts/demo/lib.ts';
 import type { Lifecycle } from '../../scripts/bots/lifecycle.ts';
 import { BUY_TICK, CONTRACTS, RATE, SELL_TICK, SIZE } from './config.ts';
 import { type Chain, type Relayer, serial } from './service.ts';
@@ -77,13 +77,9 @@ export async function connectService(key: Hex, life: Lifecycle, maySend: () => b
   };
 
   const relayer: Relayer = {
-    encryptAnswer: (isBuy) => encryptOrder(p, market, SIZE, isBuy ? BUY_TICK : SELL_TICK),
-    decryptBalance: (handle) => decrypt(p, handle, vault.address),
-    encryptDeposit: (amount, signal) =>
-      p.sdk.encrypt(
-        { values: [{ value: amount, type: 'euint64' }], contractAddress: vault.address, userAddress: me },
-        { signal },
-      ),
+    encryptAnswer: (isBuy, signal) => encryptOrder(p, market, SIZE, isBuy ? BUY_TICK : SELL_TICK, signal),
+    decryptBalance: (handle, signal) => decrypt(p, handle, vault.address, signal),
+    encryptDeposit: (amount, signal) => encryptDeposit(p, vault, amount, signal),
   };
   return { me, chain, relayer, log: p.log, idle: queue.idle };
 }
