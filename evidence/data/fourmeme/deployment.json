@@ -1,0 +1,64 @@
+{
+  "chainId": 97,
+  "label": "FTMEME was launched with OpenFour's official developer toolkit, on our own testnet fork. No value.",
+  "script": "evidence/fourmeme/deploy.ts",
+  "deployedAt": "2026-12-24T13:06:04.549Z",
+  "deployer": "0x9E684d923a3294F977aE454167c64E97daB83aF2",
+  "finalized": true,
+  "contracts": {
+    "MemeWrapper": "0x151cfde71b489334cf23e8d8e0b82a40eff31c89",
+    "MemePriceFeed": "0xef480658023e2e4a9475ed94465e361bd587eaa5",
+    "FathomVault": "0x300c98d37cae5f2ac43db20bde25dc9c30370c93",
+    "FathomMemeMarket": "0x04360bd042c0aaaad410a4d03b5953ca303578d0"
+  },
+  "txs": [
+    {
+      "label": "deploy MemeWrapper",
+      "hash": "0x5c6ff037a3c622360896240940140a5db259e3e7445d93a10300725fda473e7d",
+      "gasUsed": "2481170",
+      "block": "150348459"
+    },
+    {
+      "label": "deploy MemePriceFeed",
+      "hash": "0xb58d52cfd6f5d7e928c305a68ee54bdf6ad06c4f85af82825d702774a40d3307",
+      "gasUsed": "857450",
+      "block": "150348473"
+    },
+    {
+      "label": "deploy FathomVault",
+      "hash": "0x706200d1b14a1bd6d83de8b5c80567a27cf4d99ee9f0ebf813d7e49998b6b464",
+      "gasUsed": "1632825",
+      "block": "150348479"
+    },
+    {
+      "label": "deploy FathomMemeMarket",
+      "hash": "0xe8e9475ae413cd6842f571d93bb3b4014066c0e676d74d34f50fef5e1fe36b91",
+      "gasUsed": "2827014",
+      "block": "150348485"
+    },
+    {
+      "label": "vault.addToken(cFTMEME)",
+      "hash": "0x28fd15be6900a319eadf624312e8e487284eb884cb40de1776bbe9ad2b360b63",
+      "gasUsed": "93897",
+      "block": "150348489"
+    },
+    {
+      "label": "vault.addToken(cUSDCMock)",
+      "hash": "0x952034048e6261d776307711acaa3846c8ac143017afca5c94634efad7fa77c6",
+      "gasUsed": "76797",
+      "block": "150348501"
+    },
+    {
+      "label": "vault.setMarket(meme market)",
+      "hash": "0x2203456cb2dc08353a8558d65e5649036b2478b0d44d77b963a925d41ed3af5e",
+      "gasUsed": "49965",
+      "block": "150348505"
+    },
+    {
+      "label": "vault.finalize() (lists frozen, owner renounced)",
+      "hash": "0xcdea10ecb2cf098927812f39f9ed750fe6e000fbe4d4833fb41a03ce9e34bd21",
+      "gasUsed": "56295",
+      "block": "150348788"
+    }
+  ]
+}

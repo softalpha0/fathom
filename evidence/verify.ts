@@ -18,6 +18,7 @@ import {
 import { bsc, bscTestnet } from 'viem/chains';
 
 import { decodePlaceOrder, looksLikeHandle, placeOrderAbi } from '../scripts/lib/leaks.ts';
+import { deploymentChecks, tradeChecks, type Launch, type MemeDeployment, type MemeTrades } from './fourmeme/checks.ts';
 import { amountInFor, amountOutFor, decodeRouterSwap } from './fixtures/router.ts';
 import { MAINNET_RPCS, pickRpc } from './fixtures/rpc.ts';
 
@@ -148,7 +149,9 @@ const vaultViews = [
 // Every recorded market: a transaction to one of them may be a placeOrder, whose calldata is checked.
 const markets = records.flatMap(({ rec }) =>
   // Deployment records keep `market` as an object (settings); attack runs keep its address.
-  [rec.contracts?.FathomMarket, rec.market].filter((a): a is Address => typeof a === 'string' && isAddress(a)),
+  [rec.contracts?.FathomMarket, rec.contracts?.FathomMemeMarket, rec.market].filter(
+    (a): a is Address => typeof a === 'string' && isAddress(a),
+  ),
 );
 const isMarket = (a?: Address | null) => !!a && markets.some((m) => isAddressEqual(m, a));
 
@@ -230,6 +233,26 @@ for (const { file, rec } of records) {
     else if (tx.block && r.blockNumber.toString() !== tx.block)
       fail(`${tx.label}: block ${r.blockNumber}, recorded ${tx.block}`);
     else ok++;
+  }
+}
+// The Four.meme market: every address, setting and list of its four contracts, and the public side of its two batches.
+{
+  const load = (name: string) => JSON.parse(readFileSync(`evidence/data/fourmeme/${name}.json`, 'utf8')) as unknown;
+  const launch = load('launch') as Launch;
+  if (!(load('trades') as MemeTrades).creatorFill)
+    console.log("NOT CHECKED: the creator's fill amount in fourmeme/trades.json has not been opened yet");
+  for (const [name, run] of [
+    ['deployment', () => deploymentChecks(publicClient, load('deployment') as MemeDeployment, launch)],
+    ['trades', () => tradeChecks(publicClient, load('trades') as MemeTrades, launch.token.creator)],
+  ] as const) {
+    const checks = await run();
+    for (const [what, good] of checks) {
+      if (good) ok++;
+      else fail(`fourmeme/${name}.json: ${what}`);
+    }
+    console.log(
+      `evidence/data/fourmeme/${name}.json\n  the Four.meme market: ${checks.length} checks against the chain`,
+    );
   }
 }
 // The recorded batch shown on the site ("See a real order"): everything on its public side is what the chain says.

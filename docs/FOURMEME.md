@@ -4,12 +4,13 @@
 
 Ordinary traders' order sizes, limits and fills stay encrypted. When the wallet that created the token trades, its fills become public at settlement.
 
-**Status, 24 Dec 2026:** the contracts are written and tested on a local chain with the FHE mock. They are **not deployed** to BSC testnet yet. The test token they are built for is on testnet: FTMEME, launched with OpenFour's official developer toolkit, on our own testnet fork. It has no value and is not a token on four.meme.
+**Status, 24 Dec 2026:** live on BSC testnet, with its own finalized vault and two settled batches between our own wallets. There is no page for it yet, and nothing calls `update()` all the time. The token is FTMEME, launched with OpenFour's official developer toolkit, on our own testnet fork. It has no value and is not a token on four.meme.
 
 | Part                                                     | State                                                                                                                    |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | FTMEME, its OpenFour fork and its PancakeSwap V2 pool    | Live on BSC testnet ([launch.json](../evidence/data/fourmeme/launch.json), rechecked by `pnpm verify`)                   |
-| Price adapter, meme market                               | Local tests only                                                                                                         |
+| Wrapper, price adapter, vault, meme market               | Live on BSC testnet ([deployment.json](../evidence/data/fourmeme/deployment.json)), rechecked by `pnpm verify`           |
+| Two settled batches                                      | Live, between our own wallets ([trades.json](../evidence/data/fourmeme/trades.json))                                     |
 | The same contracts against the real token, pool and feed | Checked on a local copy of testnet ([local-copy-check.json](../evidence/data/fourmeme/local-copy-check.json)); no orders |
 | BNB price, pool and OpenFour contracts in the tests      | Mocks                                                                                                                    |
 
@@ -44,6 +45,24 @@ The market's constructor reverts unless all of these hold. Each has a test, in [
 | The price adapter prices this market's own wrapper                       | `WrongFeed`        |
 
 The last pool check matters because `migratedPools` is true for several addresses and already before graduation. `creator` is read from OpenFour in the constructor and is immutable. The core's address is a constructor argument: anyone can check which core a deployed market uses with `core()`. Ours is our own fork.
+
+## On BSC testnet
+
+| Contract         | Address                                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| MemeWrapper      | [`0x151Cfde71B489334CF23e8d8E0b82a40EFf31c89`](https://testnet.bscscan.com/address/0x151Cfde71B489334CF23e8d8E0b82a40EFf31c89) |
+| MemePriceFeed    | [`0xEF480658023E2E4a9475Ed94465E361bd587EaA5`](https://testnet.bscscan.com/address/0xEF480658023E2E4a9475Ed94465E361bd587EaA5) |
+| FathomVault      | [`0x300C98D37CAe5F2AC43db20bdE25dC9c30370c93`](https://testnet.bscscan.com/address/0x300C98D37CAe5F2AC43db20bdE25dC9c30370c93) |
+| FathomMemeMarket | [`0x04360BD042C0aaaaD410A4d03b5953Ca303578D0`](https://testnet.bscscan.com/address/0x04360BD042C0aaaaD410A4d03b5953Ca303578D0) |
+
+The vault is separate from the BNB market's and is finalized: it lists only the wrapper and cUSDCMock, only this market, and has no owner.
+
+- **Batch 10, ordinary wallets.** One buy and one sell ([settlement](https://testnet.bscscan.com/tx/0xd86bbea5aa1342613748770c1c078a7e5e3d89cf41ea87f0f5d140197101bf20)). Neither fill is public.
+- **Batch 11, the creator sells to two buyers** ([settlement](https://testnet.bscscan.com/tx/0xe92ed91ae1251b6642a239b3260c902fa8d7065970f2ef999a34dc02c9b9e717)). Zama's access list on chain marks the creator's fill as public. Each buyer's fill is readable by that buyer and by none of our other wallets.
+
+**Not confirmed yet:** the fill amounts, and an actual decryption by anyone or refusal of a stranger. On 24 Dec, Zama's testnet relayer did not decrypt values created that day on BSC testnet, in Zama's own cUSDCMock token too. Older values still decrypted.
+
+Both settled at $4,545 per 1,000,000 units, which is $0.000000022725 per token.
 
 ## What differs from FathomMarket.sol
 
@@ -85,7 +104,7 @@ From [test/meme/Units.ts](../test/meme/Units.ts), with the launch pool and BNB a
 - **`updatedAt`** is the older of the last observation and the Chainlink update.
 - **It reverts** on too little history, an empty pool, a zero price, or a BNB price that is not positive or is over 2 hours old.
 
-Someone must call `update()` at least every 30 minutes for the market to work. That service does not exist yet.
+Someone must call `update()` at least every 30 minutes for the market to work. A service for that is [proposed](MEME_SERVICE_PROPOSAL.md), not created. Until then the market stops taking orders whenever we stop calling it.
 
 ### What moving the price costs
 
@@ -123,7 +142,7 @@ We did not add a rule that stops settlement when the pool price is far from the 
 
 **Reference matcher.** 100 of 100 random batches gave exactly the fills and balances of the plain-number matcher: 553 fills, 166 above zero, 66 by the creator and publicly readable (`MEME_REF_BATCHES=100`, seed 20261220, run on 24 Dec 2026).
 
-**Compute cost (mock).** A full 6 + 6 settlement with the creator on both sides uses 16,277,704 HCU of the 20,000,000 limit and a depth of 3,284,000 of 5,000,000. Real gas will come from testnet receipts.
+**Compute cost (mock).** A full 6 + 6 settlement with the creator on both sides uses 16,277,704 HCU of the 20,000,000 limit and a depth of 3,284,000 of 5,000,000. Real gas from testnet receipts is in [GAS.md](GAS.md#fourmeme-market-measured-gas).
 
 ## Credit
 

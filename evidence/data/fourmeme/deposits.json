@@ -1,0 +1,143 @@
+{
+  "chainId": 97,
+  "script": "evidence/fourmeme/run.ts fund",
+  "wallets": {
+    "creator": "0xE0B0Bc9b28693D24c74EB77dc0B70aFB204457Cf",
+    "holder": "0x9EA69bA23504174394F00f86Fb9AecbE34CAB0fA",
+    "Bob": "0xB5fC593d55dEa616962DC4A8F6510F5fFD39609F",
+    "deployer": "0x9E684d923a3294F977aE454167c64E97daB83aF2",
+    "stranger": "0x42D611591EFADEE7198CB9766F183A2bEDA4D7fE"
+  },
+  "deposits": [
+    {
+      "who": "holder",
+      "asset": "base",
+      "units": "5000"
+    },
+    {
+      "who": "creator",
+      "asset": "base",
+      "units": "3000"
+    },
+    {
+      "who": "Bob",
+      "asset": "quote",
+      "units": "60000000"
+    },
+    {
+      "who": "deployer",
+      "asset": "quote",
+      "units": "15000000"
+    }
+  ],
+  "txs": [
+    {
+      "label": "holder: approve the FTMEME wrapper",
+      "hash": "0x7530f9156959d7aa063bf52ab53cf5ff4e37b2a8bd53105baf4b4088df7ed794",
+      "gasUsed": "48744",
+      "block": "150349680"
+    },
+    {
+      "label": "holder: wrap FTMEME",
+      "hash": "0x014fa9766385a8ee52e3b34d8d22225ed5417580e25ea039591ddeadfd08226b",
+      "gasUsed": "374222",
+      "block": "150349688"
+    },
+    {
+      "label": "holder: setOperator(vault)",
+      "hash": "0x947902636fba07a6c10c4ab6dc32facc49244181df344c0054548fcb4e0272f6",
+      "gasUsed": "46217",
+      "block": "150349692"
+    },
+    {
+      "label": "holder: deposit cFTMEME",
+      "hash": "0x6a2696dd94406312b2c0dc9768982817ff1ceb3e234966b6cbea509a0c79010d",
+      "gasUsed": "698108",
+      "block": "150349757"
+    },
+    {
+      "label": "creator: approve the FTMEME wrapper",
+      "hash": "0xe8baa3fcdca013f36ee20b7f015a66f20bb55005912bca70b78c20ebd93eb9dc",
+      "gasUsed": "48744",
+      "block": "150349760"
+    },
+    {
+      "label": "creator: wrap FTMEME",
+      "hash": "0xf505868b614c352b537fa51d3bc37e111a785ba534f7ae384a3b6bfff4a7e14e",
+      "gasUsed": "386471",
+      "block": "150349764"
+    },
+    {
+      "label": "creator: setOperator(vault)",
+      "hash": "0x5f0ded644bbafc00cdb63e1805ae2efb00ca47fb9821c7a7aa3dbd21ab8c9a6a",
+      "gasUsed": "46217",
+      "block": "150349769"
+    },
+    {
+      "label": "creator: deposit cFTMEME",
+      "hash": "0x3528e46061f3c43720f21672e6bc7a5b3a859797e03b0ee5e14397a9e8141368",
+      "gasUsed": "696127",
+      "block": "150349824"
+    },
+    {
+      "label": "Bob: mint USDCMock (open faucet)",
+      "hash": "0xbcfa3c997a06dd0f8aad0a34d0c1a6d6e4baf5ff34cb98393a864144f167f52c",
+      "gasUsed": "52575",
+      "block": "150349832"
+    },
+    {
+      "label": "Bob: approve the USDCMock wrapper",
+      "hash": "0x601ab7e1c1c32d6096bc0960d4cd1732ff209790022eb63b8ccde70b2ccd75a6",
+      "gasUsed": "46892",
+      "block": "150349836"
+    },
+    {
+      "label": "Bob: wrap USDCMock",
+      "hash": "0xd0e03c2dfd7d8ef077878b73db5b78650aa19c8f88317f07db86f6f979fee5a4",
+      "gasUsed": "349560",
+      "block": "150349841"
+    },
+    {
+      "label": "Bob: setOperator(vault)",
+      "hash": "0xc56440cc66782564e58dd74cff66999112e6a9700dbca4c412d78ebd32ae9f31",
+      "gasUsed": "51210",
+      "block": "150349847"
+    },
+    {
+      "label": "Bob: deposit cUSDCMock",
+      "hash": "0x52ec0ab5279b35762e97c6308f31d1b7b7339b830849ef4d3dd2dab91ee5dd5e",
+      "gasUsed": "691733",
+      "block": "150349896"
+    },
+    {
+      "label": "deployer: mint USDCMock (open faucet)",
+      "hash": "0xd5008858f4c7e97261c220d11fe78c5bfdc4f8a4da25b76a97fc4937e0e9dc82",
+      "gasUsed": "52575",
+      "block": "150349905"
+    },
+    {
+      "label": "deployer: approve the USDCMock wrapper",
+      "hash": "0xee5f796b5fa8dfd5d193dba7f98fb89eb935854917c8d31c9b2888d51095a6cb",
+      "gasUsed": "46892",
+      "block": "150349910"
+    },
+    {
+      "label": "deployer: wrap USDCMock",
+      "hash": "0x5d8a23f91d1859e1213af7d5396de1b4102b9ed7298e842220734d27cda46728",
+      "gasUsed": "349560",
+      "block": "150349914"
+    },
+    {
+      "label": "deployer: setOperator(vault)",
+      "hash": "0x8e406134b5c54d0b5079c822c13ce678ba8c54649ae7a05958eb173955de7476",
+      "gasUsed": "51210",
+      "block": "150349918"
+    },
+    {
+      "label": "deployer: deposit cUSDCMock",
+      "hash": "0x0bcfc167f3c2152993fc6179dc0029d721f6ab0c4dda18133add0a29d63789d2",
+      "gasUsed": "688232",
+      "block": "150349968"
+    }
+  ]
+}
