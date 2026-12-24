@@ -28,6 +28,18 @@ export interface RefFill {
 export const PRICE_CAP = 100_000n;
 /** Largest order size for any ladder: products size * price stay below 2^64 with price <= PRICE_CAP. */
 export const MAX_SIZE = UINT64_MAX / PRICE_CAP;
+
+/** The size limits of a market. FathomMemeMarket has its own; the matching rules are the same. */
+export interface SizeRules {
+  minSize: bigint;
+  maxSize: bigint;
+}
+export const FATHOM_RULES: SizeRules = { minSize: MIN_SIZE, maxSize: MAX_SIZE };
+
+export const MEME_TICKS = 41;
+export const MEME_PRICE_CAP = 1_000_000n;
+export const MEME_RULES: SizeRules = { minSize: 10n, maxSize: UINT64_MAX / MEME_PRICE_CAP };
+
 export const maxPrice = (l: Ladder) => l.basePrice + BigInt(l.numTicks - 1) * l.tickSize;
 
 /**
@@ -41,6 +53,19 @@ export function ladderAt(answer: bigint, tickSize: bigint, numTicks: number, dec
   if (centre <= below) return null;
   const l = { basePrice: centre - below, tickSize, numTicks };
   return maxPrice(l) <= PRICE_CAP ? l : null;
+}
+
+/** FathomMemeMarket's ladder: 41 ticks of 1% of the opening price, rounded, at least 1. Null where it would revert. */
+export function memeLadderAt(answer: bigint, decimals = 8): Ladder | null {
+  const scale = 10n ** BigInt(decimals);
+  const percent = (answer + 50n * scale) / (100n * scale);
+  const tickSize = percent === 0n ? 1n : percent;
+  const step = tickSize * scale;
+  const centre = ((answer + step / 2n) / step) * tickSize;
+  const below = BigInt(Math.floor(MEME_TICKS / 2)) * tickSize;
+  if (centre <= below) return null;
+  const l = { basePrice: centre - below, tickSize, numTicks: MEME_TICKS };
+  return maxPrice(l) <= MEME_PRICE_CAP ? l : null;
 }
 
 /** Feed answer (with `decimals`) rounded to the nearest tick, as `referenceTick(batchId)` does on that batch's ladder. Null if it would revert. */
@@ -60,7 +85,13 @@ const min = (a: bigint, b: bigint) => (a < b ? a : b);
  * `l` is the batch's own ladder (see ladderAt). Locks funds for each order in placement order, unlocks cancelled ones, then settles the batch.
  * `balances` maps `${trader}:${'base'|'quote'}` to free vault balances and is updated in place.
  */
-export function matchBatch(l: Ladder, orders: RefOrder[], answer: bigint, balances: Map<string, bigint>): RefFill[] {
+export function matchBatch(
+  l: Ladder,
+  orders: RefOrder[],
+  answer: bigint,
+  balances: Map<string, bigint>,
+  rules: SizeRules = FATHOM_RULES,
+): RefFill[] {
   const top = maxPrice(l);
   const key = (t: string, asset: 'base' | 'quote') => `${t}:${asset}`;
   const get = (k: string) => balances.get(k) ?? 0n;
@@ -68,12 +99,12 @@ export function matchBatch(l: Ladder, orders: RefOrder[], answer: bigint, balanc
 
   const placed = orders.map((o) => {
     const k = key(o.trader, o.isBuy ? 'quote' : 'base');
-    const size = min(o.size, MAX_SIZE);
+    const size = min(o.size, rules.maxSize);
     const wanted = o.isBuy ? size * top : size;
     const locked = min(wanted, get(k));
     balances.set(k, get(k) - locked);
     let effective = o.isBuy ? locked / top : locked;
-    if (effective < MIN_SIZE) effective = 0n;
+    if (effective < rules.minSize) effective = 0n;
     return { ...o, locked, effective, fill: 0n };
   });
 

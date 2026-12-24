@@ -30,6 +30,10 @@ jobs:
         run: pnpm test:attacks
       - name: Reference matcher (100 random batches)
         run: pnpm test:reference
+      - name: Meme market (price adapter, creator rule, units, attack, HCU, 30 random batches)
+        run: npx hardhat test test/meme/PriceFeed.ts test/meme/Market.ts test/meme/Units.ts test/meme/LargeHolder.ts test/meme/HCU.ts test/meme/Reference.ts
+        env:
+          MEME_REF_BATCHES: '30'
       - name: Demo bot (one bot per wallet, clean shutdown, read-only status)
         run: pnpm test:bots
       - name: Proof table in sync with evidence/data
@@ -108,3 +112,6 @@ jobs:
       # docs/SLITHER.md; the check stays on. The runner image has another solc on PATH, so the pinned one is passed.
       - name: Slither
         run: pnpm slither --solc "$RUNNER_TEMP/solc-0.8.27"
+      - name: Slither (meme market, price adapter and wrapper)
+        if: always()
+        run: slither contracts/meme/FathomMemeMarket.sol --fail-high --solc "$RUNNER_TEMP/solc-0.8.27"

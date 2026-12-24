@@ -1,0 +1,38 @@
+{
+  "script": "evidence/fourmeme/check-real-token.ts",
+  "kind": "local copy of BSC testnet (anvil fork): the real token, pool, factory, OpenFour fork and Chainlink feed; nothing was sent to testnet",
+  "forkedNear": "150343328",
+  "date": "2026-12-24",
+  "checks": [
+    {
+      "check": "creator read from the real OpenFour fork",
+      "result": "0xE0B0Bc9b28693D24c74EB77dc0B70aFB204457Cf",
+      "ok": true
+    },
+    {
+      "check": "a token OpenFour's core does not know",
+      "result": "NotOpenFourToken",
+      "ok": true
+    },
+    {
+      "check": "a pool that is not the PancakeSwap V2 pair",
+      "result": "WrongPool",
+      "ok": true
+    },
+    {
+      "check": "price right after deployment",
+      "result": "NotEnoughHistory",
+      "ok": true
+    },
+    {
+      "check": "price after 31 minutes with no trade, dollars per 1,000,000 units (pool price now in brackets)",
+      "result": "4533.35 (4533.35)",
+      "ok": true
+    },
+    {
+      "check": "the ladder the next order would open",
+      "result": "3645 + 41 ticks of 45",
+      "ok": true
+    }
+  ]
+}

@@ -1,0 +1,255 @@
+{
+  "chainId": 97,
+  "label": "Launched with OpenFour's official developer toolkit, on our own testnet fork. Test token, no value.",
+  "notListed": "This is not a token on four.meme.",
+  "toolkit": "github.com/four-meme-community/openfour-docs, commit 079a45e, developer/fork-deploy",
+  "scripts": [
+    "deploy the fork: the toolkit's own scripts, unchanged, with its source list cut to the bondingV1 preset",
+    "create the token: the toolkit's create-test-preset.js with the name and symbol changed, preset bondingV1 only",
+    "buy and graduate: evidence/fourmeme/buy-ftmeme.js (ours)"
+  ],
+  "script": "evidence/fourmeme/record-launch.ts",
+  "token": {
+    "name": "Fathom Test Meme",
+    "symbol": "FTMEME",
+    "supply": "10000000000",
+    "preset": "bondingV1",
+    "presetId": "1778027615722",
+    "raiseTbnb": "0.1",
+    "creator": "0xE0B0Bc9b28693D24c74EB77dc0B70aFB204457Cf",
+    "secondWallet": "0x9EA69bA23504174394F00f86Fb9AecbE34CAB0fA",
+    "graduatedAt": "2026-12-24T12:00:54.000Z",
+    "phase": 3,
+    "pairIsMigratedPool": true
+  },
+  "contracts": {
+    "FTMEME": "0x8A04BAb99089B8091b82535dEd35Fa21915adF69",
+    "OpenFourVault": "0x0C61D5F7f2A4684fF293F0Cf5e53A67400dDb06e",
+    "PancakeV2Pair": "0x0552a9CABE5041D1787ab2376a84d65dE3711597",
+    "PancakeV2Factory": "0x6725F303b657a9451d8BA641348b6761A6CC7a17",
+    "ChainlinkBnbUsd": "0x2514895c72f50D8bd4B4F9b1110F0D6bD2c97526",
+    "OpenFourCore": "0xd5E596421dEC52feBcd9AEaBb78ed0688CC1DEC5",
+    "OpenFourRegistry": "0x3f13eb1035C836b0909a359a6C0caFEEFd776646",
+    "OpenFourFeeRouter": "0x10559C094AD8Ca963Cae09A84bf073C4b44e9DF0",
+    "OpenFourCreateDeployer": "0xa080aE76c15c72048f55C53512eda2F7e1734fEF",
+    "OpenFourTools": "0xEa898A0e707674026090Cf27f1761d5df61193a4"
+  },
+  "pool": {
+    "block": "150343672",
+    "time": "2026-12-24T12:29:46.000Z",
+    "tokenReserve": "2000000000",
+    "wbnbReserve": "0.098",
+    "bnbUsd": "462.58627662"
+  },
+  "holdings": {
+    "creator": "800000000",
+    "secondWallet": "7200000000"
+  },
+  "feesTbnb": "0.00107376515",
+  "txs": [
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 1",
+      "hash": "0x7ab35d0aef96e051f30cbe3ba99e0fc44d4ad0b459c49134d7221086e9a9b9f4",
+      "gasUsed": "310139",
+      "block": "150338720"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 2",
+      "hash": "0x2392c64b6599acd777ef0f8b32e71fce5e44340750c47e46d791e3f6f606be76",
+      "gasUsed": "377440",
+      "block": "150338792"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 3",
+      "hash": "0x21660c7d031b1a89f1f2ce779e656e4b39aad0b2b74017f248913cdefbba5210",
+      "gasUsed": "332919",
+      "block": "150338801"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 4",
+      "hash": "0xb40793c14cdafeb3f8fdad49841e4273a512ef0cdaae44f3406e0100b02c9910",
+      "gasUsed": "401440",
+      "block": "150338864"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 5",
+      "hash": "0x4a4adb3e8feaa4d113109e7b42c4c6794ca28687258cb117eb6bed66235eabcc",
+      "gasUsed": "332830",
+      "block": "150338872"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 6",
+      "hash": "0x61d2a0f2d6155e95a5eb992d1159c29f0aa55889b96e44bee8c50b567f40995e",
+      "gasUsed": "53175",
+      "block": "150338936"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 7",
+      "hash": "0x7889d054c9a5585a56b20544625d4d05a86c3ab02381004c41364bba79964690",
+      "gasUsed": "53285",
+      "block": "150338946"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 8",
+      "hash": "0x0c287767ebe98cfaf7004bde1888b43c37fb0b14c2be36a896ce2058fb443b34",
+      "gasUsed": "53527",
+      "block": "150339008"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 9",
+      "hash": "0x3c506e50d34784c235b6bc800b1fade8f36f0f1f59e7424a1d947d370ea395e1",
+      "gasUsed": "53017",
+      "block": "150339019"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 10",
+      "hash": "0xfb92b33a51d0265d6fa2ace1c3abf9fb50d41d70bc92154b543dc81ad9c553a9",
+      "gasUsed": "52711",
+      "block": "150339064"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 11",
+      "hash": "0x0fc1618cd90d524fa5fdbd916548a2efa09a6b648ee07ec1266ce9b1c07cbb44",
+      "gasUsed": "25896",
+      "block": "150339080"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 12",
+      "hash": "0x5685e3ee33e3377b662fa7ac1c268a3885a86ee3bf61ba26b78db3ee6c73c50a",
+      "gasUsed": "52371",
+      "block": "150339136"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 13",
+      "hash": "0x77d8ab554d8ea77854339bb3b125d1426075c8159dcf6e18f823d86f764c2789",
+      "gasUsed": "53103",
+      "block": "150339152"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 14",
+      "hash": "0xb290d01f54f3fc5c776b4d3dd97e52a98557e26be15dac0ca4b5282a3c0c3059",
+      "gasUsed": "110247",
+      "block": "150339208"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 15",
+      "hash": "0xc093152fe4348498ada6bdda001a5ed2da05b71ed05a4c4c11d9734c148f105a",
+      "gasUsed": "464838",
+      "block": "150339224"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 16",
+      "hash": "0xc56e340620b812971bb92b24ba8c48eb039729c7d806709e18b0a119f4562865",
+      "gasUsed": "464892",
+      "block": "150339281"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 17",
+      "hash": "0x91bd990d7949b9b1eed166043c679153a0597c309b839c8caa4c64cb1a969ad7",
+      "gasUsed": "464982",
+      "block": "150339296"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 18",
+      "hash": "0x4a7886934cf2436d3840f64f1e5c6241a13a44dcef44840b539279dff164b5eb",
+      "gasUsed": "464882",
+      "block": "150339352"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 19",
+      "hash": "0x20e7354d1c1f692889fff9ce019916e37bcfa623a14e62c8fcaa0404e52a5e93",
+      "gasUsed": "464950",
+      "block": "150339368"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 20",
+      "hash": "0x7d5ab14e8fe578eca0e256957428c32a03f14259cdfa240b1ae5af1c9de5c475",
+      "gasUsed": "487266",
+      "block": "150339424"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 21",
+      "hash": "0xccea87c62a71b0b65973dbe191bec283f079e4b4a579bc158987ed0cd6a35bab",
+      "gasUsed": "509739",
+      "block": "150339440"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 22",
+      "hash": "0x0c43581c7806037ea15c396044e37747de3f21c93ab75e8c0c65402b0f4c51e1",
+      "gasUsed": "465008",
+      "block": "150339497"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 23",
+      "hash": "0x026398463132b09c72ec9d2ce7ccf71617bc24976726444e58adedc87cdaffdc",
+      "gasUsed": "487162",
+      "block": "150339514"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 24",
+      "hash": "0x22cfbb6519ab6c7a7ac0dc4eb8b12cee03729b9250e5cdbc2ea1ed8d74c5f68a",
+      "gasUsed": "509814",
+      "block": "150339569"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 25",
+      "hash": "0x5a388b12e74353fe956b068bdffd03e3d25ef8023edf7ab9a0a93bce926202fa",
+      "gasUsed": "510016",
+      "block": "150339590"
+    },
+    {
+      "label": "toolkit: deploy our OpenFour fork, transaction 26",
+      "hash": "0xba1887dca12ea593b2f8aaf9614efb7744515ec49ae8079fd64ab09e3c642d37",
+      "gasUsed": "484852",
+      "block": "150339641"
+    },
+    {
+      "label": "create FTMEME (creator)",
+      "hash": "0x399a804812e655297a2b7b17e5557f8a5a7ef075e3b283cd0f489562ceeeee21",
+      "gasUsed": "3052255",
+      "block": "150339716"
+    },
+    {
+      "label": "creator: wrap tBNB",
+      "hash": "0x3693f05a4d4db937e9f03fc79239dbaba039376778a92a358b3010f073905a72",
+      "gasUsed": "45038",
+      "block": "150339757"
+    },
+    {
+      "label": "creator: approve",
+      "hash": "0x4f65b1300bb064e8b452abd926a70aabbe917cda4ee1067a128701fd634f3fa4",
+      "gasUsed": "46064",
+      "block": "150339766"
+    },
+    {
+      "label": "creator buys 10% of the sale",
+      "hash": "0x512d8460aa8d206fb18afe4c26ee4ccd0f0345db7215702ecc3e0852394ed3b1",
+      "gasUsed": "635115",
+      "block": "150339776"
+    },
+    {
+      "label": "creator funds the second test wallet",
+      "hash": "0xfcf438741a9fabfed9066c0e7f3168e217aab2842ea9cccb595ee2b70d13b5d3",
+      "gasUsed": "21000",
+      "block": "150339797"
+    },
+    {
+      "label": "second wallet: wrap tBNB",
+      "hash": "0x1f21197ef7dc66b741fb96a3895fd3517264ddd5ce91a45e6fcf66a3bea20fc1",
+      "gasUsed": "45038",
+      "block": "150339805"
+    },
+    {
+      "label": "second wallet: approve",
+      "hash": "0xb61df252c51a445c1b3486dca6ecbb0e487bc81d8b3e91c389756a2256264dec",
+      "gasUsed": "46076",
+      "block": "150339821"
+    },
+    {
+      "label": "second wallet buys the other 90%: sold out, graduated to PancakeSwap V2",
+      "hash": "0x3584797381952b49496217690ffd6fbe1c92106a3390375feb1a9d93146a7663",
+      "gasUsed": "2826815",
+      "block": "150339828"
+    }
+  ]
+}

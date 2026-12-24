@@ -1,0 +1,229 @@
+{
+  "script": "evidence/fourmeme/twap-cost.ts",
+  "kind": "calculated from the recorded pool, not run on chain",
+  "windowSeconds": 1800,
+  "bnbUsd": 462.58627662,
+  "poolBlock": "150343672",
+  "secondsNeededToLower": {
+    "-5%": 90,
+    "-10%": 180
+  },
+  "pools": [
+    {
+      "pool": "our testnet pool",
+      "wbnbSideUsd": 45.33,
+      "rows": [
+        {
+          "move": "+5%",
+          "heldSeconds": 1800,
+          "poolPriceTimes": 1.05,
+          "capitalUsd": 1.12,
+          "lossIfNobodyTradesBackUsd": 0.005598,
+          "lossIfTradedBackOnceUsd": 0.02698
+        },
+        {
+          "move": "+5%",
+          "heldSeconds": 60,
+          "poolPriceTimes": 2.5,
+          "capitalUsd": 26.35,
+          "lossIfNobodyTradesBackUsd": 0.1317,
+          "lossIfTradedBackOnceUsd": 9.683
+        },
+        {
+          "move": "+5%",
+          "heldSeconds": 1,
+          "poolPriceTimes": 91,
+          "capitalUsd": 387.1,
+          "lossIfNobodyTradesBackUsd": 1.936,
+          "lossIfTradedBackOnceUsd": 346.5
+        },
+        {
+          "move": "+10%",
+          "heldSeconds": 1800,
+          "poolPriceTimes": 1.1,
+          "capitalUsd": 2.213,
+          "lossIfNobodyTradesBackUsd": 0.01106,
+          "lossIfTradedBackOnceUsd": 0.103
+        },
+        {
+          "move": "+10%",
+          "heldSeconds": 60,
+          "poolPriceTimes": 4,
+          "capitalUsd": 45.33,
+          "lossIfNobodyTradesBackUsd": 0.2267,
+          "lossIfTradedBackOnceUsd": 22.67
+        },
+        {
+          "move": "+10%",
+          "heldSeconds": 1,
+          "poolPriceTimes": 181,
+          "capitalUsd": 564.6,
+          "lossIfNobodyTradesBackUsd": 2.823,
+          "lossIfTradedBackOnceUsd": 522.6
+        }
+      ]
+    },
+    {
+      "pool": "example",
+      "wbnbSideUsd": 10000,
+      "rows": [
+        {
+          "move": "+5%",
+          "heldSeconds": 1800,
+          "poolPriceTimes": 1.05,
+          "capitalUsd": 247,
+          "lossIfNobodyTradesBackUsd": 1.235,
+          "lossIfTradedBackOnceUsd": 5.951
+        },
+        {
+          "move": "+5%",
+          "heldSeconds": 60,
+          "poolPriceTimes": 2.5,
+          "capitalUsd": 5811,
+          "lossIfNobodyTradesBackUsd": 29.06,
+          "lossIfTradedBackOnceUsd": 2136
+        },
+        {
+          "move": "+5%",
+          "heldSeconds": 1,
+          "poolPriceTimes": 91,
+          "capitalUsd": 85390,
+          "lossIfNobodyTradesBackUsd": 427,
+          "lossIfTradedBackOnceUsd": 76440
+        },
+        {
+          "move": "+10%",
+          "heldSeconds": 1800,
+          "poolPriceTimes": 1.1,
+          "capitalUsd": 488.1,
+          "lossIfNobodyTradesBackUsd": 2.44,
+          "lossIfTradedBackOnceUsd": 22.71
+        },
+        {
+          "move": "+10%",
+          "heldSeconds": 60,
+          "poolPriceTimes": 4,
+          "capitalUsd": 10000,
+          "lossIfNobodyTradesBackUsd": 50,
+          "lossIfTradedBackOnceUsd": 5000
+        },
+        {
+          "move": "+10%",
+          "heldSeconds": 1,
+          "poolPriceTimes": 181,
+          "capitalUsd": 124500,
+          "lossIfNobodyTradesBackUsd": 622.7,
+          "lossIfTradedBackOnceUsd": 115300
+        }
+      ]
+    },
+    {
+      "pool": "example",
+      "wbnbSideUsd": 100000,
+      "rows": [
+        {
+          "move": "+5%",
+          "heldSeconds": 1800,
+          "poolPriceTimes": 1.05,
+          "capitalUsd": 2470,
+          "lossIfNobodyTradesBackUsd": 12.35,
+          "lossIfTradedBackOnceUsd": 59.51
+        },
+        {
+          "move": "+5%",
+          "heldSeconds": 60,
+          "poolPriceTimes": 2.5,
+          "capitalUsd": 58110,
+          "lossIfNobodyTradesBackUsd": 290.6,
+          "lossIfTradedBackOnceUsd": 21360
+        },
+        {
+          "move": "+5%",
+          "heldSeconds": 1,
+          "poolPriceTimes": 91,
+          "capitalUsd": 853900,
+          "lossIfNobodyTradesBackUsd": 4270,
+          "lossIfTradedBackOnceUsd": 764400
+        },
+        {
+          "move": "+10%",
+          "heldSeconds": 1800,
+          "poolPriceTimes": 1.1,
+          "capitalUsd": 4881,
+          "lossIfNobodyTradesBackUsd": 24.4,
+          "lossIfTradedBackOnceUsd": 227.1
+        },
+        {
+          "move": "+10%",
+          "heldSeconds": 60,
+          "poolPriceTimes": 4,
+          "capitalUsd": 100000,
+          "lossIfNobodyTradesBackUsd": 500,
+          "lossIfTradedBackOnceUsd": 50000
+        },
+        {
+          "move": "+10%",
+          "heldSeconds": 1,
+          "poolPriceTimes": 181,
+          "capitalUsd": 1245000,
+          "lossIfNobodyTradesBackUsd": 6227,
+          "lossIfTradedBackOnceUsd": 1153000
+        }
+      ]
+    },
+    {
+      "pool": "example",
+      "wbnbSideUsd": 1000000,
+      "rows": [
+        {
+          "move": "+5%",
+          "heldSeconds": 1800,
+          "poolPriceTimes": 1.05,
+          "capitalUsd": 24700,
+          "lossIfNobodyTradesBackUsd": 123.5,
+          "lossIfTradedBackOnceUsd": 595.1
+        },
+        {
+          "move": "+5%",
+          "heldSeconds": 60,
+          "poolPriceTimes": 2.5,
+          "capitalUsd": 581100,
+          "lossIfNobodyTradesBackUsd": 2906,
+          "lossIfTradedBackOnceUsd": 213600
+        },
+        {
+          "move": "+5%",
+          "heldSeconds": 1,
+          "poolPriceTimes": 91,
+          "capitalUsd": 8539000,
+          "lossIfNobodyTradesBackUsd": 42700,
+          "lossIfTradedBackOnceUsd": 7644000
+        },
+        {
+          "move": "+10%",
+          "heldSeconds": 1800,
+          "poolPriceTimes": 1.1,
+          "capitalUsd": 48810,
+          "lossIfNobodyTradesBackUsd": 244,
+          "lossIfTradedBackOnceUsd": 2271
+        },
+        {
+          "move": "+10%",
+          "heldSeconds": 60,
+          "poolPriceTimes": 4,
+          "capitalUsd": 1000000,
+          "lossIfNobodyTradesBackUsd": 5000,
+          "lossIfTradedBackOnceUsd": 500000
+        },
+        {
+          "move": "+10%",
+          "heldSeconds": 1,
+          "poolPriceTimes": 181,
+          "capitalUsd": 12450000,
+          "lossIfNobodyTradesBackUsd": 62270,
+          "lossIfTradedBackOnceUsd": 11530000
+        }
+      ]
+    }
+  ]
+}

@@ -45,3 +45,12 @@ Rewriting the lines only to quiet the tool would change the source of the live, 
 - **`calls-loop` (2).** Settlement calls the vault once per order. The loop is bounded by `MAX_ORDERS_PER_SIDE` = 6; a 6 + 6 settlement measured 4,813,805 gas on testnet (`docs/GAS.md`).
 - **`missing-zero-check` (2).** The market's `base` and `quote` are set once in the constructor of the deployed market; the vault only accepts tokens it lists.
 - **`reentrancy-events` (1) in `grantAuditor`.** The only external call is to the FHE ACL contract; the event comes after it and nothing reads it on chain.
+
+## Meme market (Slither 0.11.3, solc 0.8.27, 2026-12-24)
+
+CI runs a second step on `contracts/meme/FathomMemeMarket.sol`, which compiles the price adapter and the wrapper with it. It reports **no high finding**. The kinds not covered above:
+
+- **`divide-before-multiply` in `MemePriceFeed._cumulativeNow`.** Intended: PancakeSwap's pair divides the reserves first and then multiplies by the seconds, and the adapter must add exactly what the pair would.
+- **`calls-loop` in `MemePriceFeed.twap`.** The calls to the pair come right before `return`, so they run once. The loop itself covers at most 16 observations.
+- **`timestamp` in the adapter.** The window is 30 to 60 minutes; a block time that is off by seconds changes the average by a matching fraction.
+- **`low-level-calls` in `_openFour`.** OpenFour's `tokens` returns 20 values, more than the compiler can unpack. The call is a `staticcall`, runs only in the constructor, and its success and length are checked.
