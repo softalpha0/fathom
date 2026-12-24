@@ -5,7 +5,7 @@ import type { Hex } from 'viem';
 import { useCallback, useEffect, useState } from 'react';
 
 import { addressUrl, fmt, MARKET, marketAbi, short, TOKENS } from '@/lib/config';
-import { decryptHandles } from '@/lib/fhe';
+import { DECRYPTING, decryptHandles } from '@/lib/fhe';
 import { type OrderView, readOrder, readOrdersOf } from '@/lib/market';
 import { useWallet } from '@/lib/wallet';
 
@@ -111,7 +111,7 @@ export function MyOrders({
 
   const decrypt = (order: OrderView) =>
     reveal.run(async (step) => {
-      step('Sign the decryption request in your wallet (once per session)…');
+      step(DECRYPTING);
       // Re-read the handles: settlement writes the fill and may change the lock.
       const fresh = await readOrder(order.id);
       const h = fresh.handles;
@@ -121,7 +121,7 @@ export function MyOrders({
       }));
       const settled = fresh.batch.settled && BigInt(h.fill) !== 0n;
       if (settled) items.push({ handle: h.fill, contract: MARKET });
-      const out = await decryptHandles(await sdk(), items);
+      const out = await decryptHandles(await sdk(), 'order', items);
       setOrders((list) => list?.map((x) => (x.id === fresh.id ? fresh : x)));
       setClear((m) => ({
         ...m,

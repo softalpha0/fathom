@@ -32,6 +32,8 @@ jobs:
         run: pnpm test:reference
       - name: Demo bot (one bot per wallet, clean shutdown, read-only status)
         run: pnpm test:bots
+      - name: Site message when Zama's testnet is slow to decrypt
+        run: node --test test/DecryptNotReady.ts
       - name: Proof table in sync with evidence/data
         run: pnpm proof --check
       - name: Web app data in sync with the deployment record
