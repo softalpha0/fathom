@@ -19,6 +19,7 @@ import { useWallet } from '@/lib/wallet';
 import meme from '@/generated/meme.json';
 import { addressUrl } from '@/lib/config';
 import { midTick } from '@/lib/defaults';
+import { clock } from '@/lib/late';
 
 import { Status } from './Status';
 import { useAction } from './useAction';
@@ -125,7 +126,7 @@ export function BatchPanel({ state, onChange }: { state: ReturnType<typeof useBa
       <section>
         <h2 className="label">Batch {batch.id.toString()} closes in</h2>
         <p className="clock" role="timer">
-          {Math.floor(Number(left) / 60)}:{String(Number(left) % 60).padStart(2, '0')}
+          {clock(left)}
         </p>
         <p className="small muted">
           {batch.buys.length} buy, {batch.sells.length} sell (of 6 per side). Sizes and limits are encrypted; the count

@@ -10,7 +10,7 @@ Every 10 seconds, from its own wallet:
 
 1. Calls the price feed's `update()` if the last observation is 12 minutes old or more.
 2. Settles every closed batch of the last two hours that has orders.
-3. If someone else has an order in the open batch, places one order of 500 units (100,000,000 FTMEME) on the other side. Never more than one per side per batch. Its size is encrypted like everyone's.
+3. If someone else has an order in the open batch, places one order of 500 units (100,000,000 FTMEME) on the other side. Never more than one per side per batch. Its size is encrypted like everyone's. It answers only while the batch has 20 seconds or more left, so the page offers to wait for the next batch when under 90 seconds are left ([why](BOTS.md)).
 
 ## When Zama's testnet is slow
 

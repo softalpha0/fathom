@@ -11,7 +11,7 @@ import { Funds } from '@/components/Funds';
 import { AboutToken, WhoSeesWhat } from '@/components/MemeFacts';
 import { PauseNotice, ServiceStatus, ServiceTag, useService } from '@/components/MemeNotices';
 import { MyOrders } from '@/components/MyOrders';
-import { OrderForm } from '@/components/OrderForm';
+import { type Again, OrderForm } from '@/components/OrderForm';
 import { chain, FAUCET_URL, publicClient } from '@/lib/config';
 import { MEME, VenueContext } from '@/lib/venue';
 import { GUEST_LOW_GAS } from '@/lib/guest';
@@ -29,6 +29,7 @@ export default function Meme() {
   const service = useService();
   const [tbnb, setTbnb] = useState<bigint>();
   const [placed, setPlaced] = useState<{ by: string; id: bigint }>();
+  const [again, setAgain] = useState<{ by: string; order: Again }>();
 
   useEffect(() => {
     if (account) void publicClient.getBalance({ address: account }).then(setTbnb);
@@ -73,7 +74,9 @@ export default function Meme() {
                 left={left}
                 pause={pause}
                 service={service}
+                again={again?.by === account ? again.order : undefined}
                 onPlaced={(id) => {
+                  setAgain(undefined);
                   if (id !== undefined) setPlaced({ by: account, id });
                   refresh();
                 }}
@@ -85,6 +88,7 @@ export default function Meme() {
                 refreshKey={refreshKey}
                 placed={placed?.by === account ? placed.id : undefined}
                 openBatch={batch?.id}
+                onAgain={(order) => setAgain({ by: account, order })}
                 onChange={refresh}
               />
               <Funds refreshKey={refreshKey} onChange={refresh} />

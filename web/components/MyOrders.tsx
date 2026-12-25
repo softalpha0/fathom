@@ -12,6 +12,7 @@ import { useWallet } from '@/lib/wallet';
 
 import { Cipher } from './Cipher';
 import { Facts } from './Facts';
+import type { Again } from './OrderForm';
 import { Status } from './Status';
 import { useAction } from './useAction';
 
@@ -32,7 +33,7 @@ const statusAt = (v: Venue) => (o: OrderView) =>
 const isSet = (h: Hex) => BigInt(h) !== 0n;
 
 /** What the public counts say about a match. Known before decrypting, and to everyone. */
-function OtherSide({ o, closed }: { o: OrderView; closed: boolean }) {
+function OtherSide({ o, closed, onAgain }: { o: OrderView; closed: boolean; onAgain: () => void }) {
   if (o.cancelled || o.batch.others > 0) return null;
   const them = o.isBuy ? 'seller' : 'buyer';
   return (
@@ -40,7 +41,10 @@ function OtherSide({ o, closed }: { o: OrderView; closed: boolean }) {
       {o.batch.settled ? (
         <>
           <b>Nobody was on the other side.</b> Batch {o.batchId.toString()} had no {them}, so this order did not fill
-          and the funds it locked are back in your encrypted balance. You can place it again in the open batch.
+          and the funds it locked are back in your encrypted balance.
+          <button className="again" onClick={onAgain}>
+            Try again in the new batch
+          </button>
         </>
       ) : closed ? (
         <>
@@ -62,6 +66,7 @@ export function MyOrders({
   refreshKey,
   placed,
   openBatch,
+  onAgain,
   onChange,
 }: {
   refreshKey: number;
@@ -69,6 +74,8 @@ export function MyOrders({
   placed?: bigint;
   /** The batch taking orders now: an earlier one has closed. */
   openBatch?: bigint;
+  /** Fill in the order form with this unfilled order. */
+  onAgain: (order: Again) => void;
   onChange: () => void;
 }) {
   const { account, write, sdk } = useWallet();
@@ -184,7 +191,18 @@ export function MyOrders({
               </option>
             ))}
           </select>
-          <OtherSide o={o} closed={openBatch !== undefined && o.batchId < openBatch} />
+          <OtherSide
+            o={o}
+            closed={openBatch !== undefined && o.batchId < openBatch}
+            onAgain={() =>
+              onAgain({
+                id: o.id,
+                isBuy: o.isBuy,
+                size: c && c.size > 0n ? amount('base', c.size) : undefined,
+                limit: c && o.ladder?.prices[Number(c.limit)],
+              })
+            }
+          />
           <div className="two compact">
             <div className="public">
               <h4 className="label">What the public sees</h4>

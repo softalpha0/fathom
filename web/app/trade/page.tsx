@@ -8,7 +8,7 @@ import { BotStatus, BotTag, useBot } from '@/components/BotStatus';
 import { ConnectStep } from '@/components/ConnectStep';
 import { Funds } from '@/components/Funds';
 import { MyOrders } from '@/components/MyOrders';
-import { OrderForm } from '@/components/OrderForm';
+import { type Again, OrderForm } from '@/components/OrderForm';
 import { chain, FAUCET_URL, publicClient } from '@/lib/config';
 import { GUEST_LOW_GAS } from '@/lib/guest';
 import { useWallet } from '@/lib/wallet';
@@ -24,6 +24,7 @@ export default function Trade() {
   const bot = useBot();
   const [tbnb, setTbnb] = useState<bigint>();
   const [placed, setPlaced] = useState<{ by: string; id: bigint }>();
+  const [again, setAgain] = useState<{ by: string; order: Again }>();
 
   useEffect(() => {
     if (account) void publicClient.getBalance({ address: account }).then(setTbnb);
@@ -71,7 +72,9 @@ export default function Trade() {
             <OrderForm
               batch={batch.batch}
               left={batch.left}
+              again={again?.by === account ? again.order : undefined}
               onPlaced={(id) => {
+                setAgain(undefined);
                 if (id !== undefined) setPlaced({ by: account, id });
                 refresh();
               }}
@@ -83,6 +86,7 @@ export default function Trade() {
               refreshKey={refreshKey}
               placed={placed?.by === account ? placed.id : undefined}
               openBatch={batch.batch?.id}
+              onAgain={(order) => setAgain({ by: account, order })}
               onChange={refresh}
             />
             <Funds refreshKey={refreshKey} onChange={refresh} />

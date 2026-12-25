@@ -9,6 +9,7 @@ import meme from '@/generated/meme.json';
 
 import { type Asset, FEED, feedAbi, fmt, MARKET, marketAbi, parseAmount, TOKENS, VAULT } from './config';
 import { DEFAULT_DEPOSIT, DEFAULT_DEPOSIT_ASSET, DEFAULT_ORDER } from './defaults';
+import { LATE_UNDER } from './late';
 import { MEME_DEFAULTS, MIN_UNITS, priceText, TOKENS_PER_UNIT, tokensText, unitsOf } from './meme-rules';
 
 export interface Venue {
@@ -39,6 +40,8 @@ export interface Venue {
   price: (price: bigint) => string;
   per: string;
   defaults: { deposit: Record<Asset, string>; depositAsset: Asset; order: { isBuy: boolean; size: string } };
+  /** Who normally takes the other side, and the seconds left under which it may not have time to. */
+  other: { name: string; lateUnder: bigint };
   /** Only on the meme market: the wallet that created the token. Its fills are public. */
   creator?: Address;
 }
@@ -58,6 +61,7 @@ export const BNB: Venue = {
   price: (p) => `$${p}`,
   per: 'per BNB',
   defaults: { deposit: DEFAULT_DEPOSIT, depositAsset: DEFAULT_DEPOSIT_ASSET, order: DEFAULT_ORDER },
+  other: { name: 'demo bot', lateUnder: LATE_UNDER.bnb },
 };
 
 export const MEME: Venue = {
@@ -83,6 +87,7 @@ export const MEME: Venue = {
   price: priceText,
   per: 'per 1 million FTMEME',
   defaults: MEME_DEFAULTS,
+  other: { name: 'market service', lateUnder: LATE_UNDER.meme },
   creator: meme.creator as Address,
 };
 

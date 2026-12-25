@@ -249,6 +249,32 @@ button.secondary {
 button.secondary:hover:enabled {
   background: var(--panel);
 }
+button.link {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+button.link:hover:enabled {
+  background: var(--panel);
+}
+.stack.wait {
+  gap: 0;
+}
+.stack.wait p {
+  margin: 0;
+  text-align: center;
+}
+button.again {
+  display: flex;
+  width: 100%;
+  margin-top: 12px;
+}
+.d-form section:focus {
+  outline: none; /* focused by "Try again", for screen readers */
+}
 button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
