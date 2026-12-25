@@ -14,12 +14,14 @@ import { MyOrders } from '@/components/MyOrders';
 import { OrderForm } from '@/components/OrderForm';
 import { chain, FAUCET_URL, publicClient } from '@/lib/config';
 import { MEME, VenueContext } from '@/lib/venue';
+import { GUEST_LOW_GAS } from '@/lib/guest';
 import { useWallet } from '@/lib/wallet';
 
 const LOW_GAS = 5_000_000_000_000_000n; // 0.005 tBNB, as on the Trade page
 
 export default function Meme() {
-  const { account, chainId } = useWallet();
+  const { account, chainId, guest } = useWallet();
+  const lowGas = guest ? GUEST_LOW_GAS : LOW_GAS;
   const [refreshKey, setRefreshKey] = useState(0);
   const refresh = () => setRefreshKey((k) => k + 1);
   const state = useBatch(refreshKey, MEME);
@@ -53,7 +55,7 @@ export default function Meme() {
           </div>
         </div>
 
-        {ready && tbnb !== undefined && tbnb < LOW_GAS && (
+        {ready && tbnb !== undefined && tbnb < lowGas && (
           <p className="gas low" role="status">
             <span className="label">Gas</span>
             <span>

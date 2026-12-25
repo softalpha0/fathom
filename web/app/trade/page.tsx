@@ -10,12 +10,14 @@ import { Funds } from '@/components/Funds';
 import { MyOrders } from '@/components/MyOrders';
 import { OrderForm } from '@/components/OrderForm';
 import { chain, FAUCET_URL, publicClient } from '@/lib/config';
+import { GUEST_LOW_GAS } from '@/lib/guest';
 import { useWallet } from '@/lib/wallet';
 
 const LOW_GAS = 5_000_000_000_000_000n; // 0.005 tBNB
 
 export default function Trade() {
-  const { account, chainId } = useWallet();
+  const { account, chainId, guest } = useWallet();
+  const lowGas = guest ? GUEST_LOW_GAS : LOW_GAS;
   const [refreshKey, setRefreshKey] = useState(0);
   const refresh = () => setRefreshKey((k) => k + 1);
   const batch = useBatch(refreshKey);
@@ -44,17 +46,18 @@ export default function Trade() {
       </div>
 
       {ready && tbnb !== undefined && (
-        <p className={tbnb < LOW_GAS ? 'gas low' : 'gas'} role="status">
+        <p className={tbnb < lowGas ? 'gas low' : 'gas'} role="status">
           <span className="label">Gas</span>
           <span>
-            {tbnb < LOW_GAS ? (
+            {tbnb < lowGas ? (
               <>
                 <b>Low gas:</b> you have {gas}. That may not be enough: get free tBNB from the{' '}
                 <a href={FAUCET_URL}>BNB Chain testnet faucet</a>, then reload.
               </>
             ) : (
               <>
-                You have <b>{gas}</b> for gas. Enough for a deposit, an order and a settle.
+                You have <b>{gas}</b> for gas.{' '}
+                {guest ? 'Enough for a deposit and an order.' : 'Enough for a deposit, an order and a settle.'}
               </>
             )}
           </span>

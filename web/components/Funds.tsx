@@ -16,7 +16,7 @@ import { useAction } from './useAction';
 const ASSETS: Asset[] = ['base', 'quote'];
 
 export function Funds({ refreshKey, onChange }: { refreshKey: number; onChange: () => void }) {
-  const { account, write, sdk } = useWallet();
+  const { account, guest, write, sdk } = useWallet();
   const { vault: VAULT, tokens: TOKENS, defaults, amount: show, parse } = useVenue();
   const [handles, setHandles] = useState<Record<Asset, Hex> | null>(null);
   const [clear, setClear] = useState<Partial<Record<Asset, bigint>>>({});
@@ -202,7 +202,7 @@ export function Funds({ refreshKey, onChange }: { refreshKey: number; onChange: 
       <p className="small muted">
         {mode === 'deposit'
           ? TOKENS[asset].mintable
-            ? 'Mints free test tokens, wraps them into the encrypted token and deposits them: up to 5 wallet confirmations the first time, 4 after.'
+            ? `Mints free test tokens, wraps them into the encrypted token and deposits them: ${guest ? 'up to 5 transactions, which your guest wallet signs by itself.' : 'up to 5 wallet confirmations the first time, 4 after.'}`
             : `Wraps ${TOKENS[asset].symbol} from your wallet into the encrypted token and deposits it: up to 4 wallet confirmations. This amount is public, because it leaves your wallet as an ordinary transfer. It goes in steps of ${show(asset, 1n)}.`
           : 'Sends tokens from the vault back to your wallet, as the encrypted token.'}
       </p>

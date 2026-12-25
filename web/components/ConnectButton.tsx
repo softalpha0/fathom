@@ -6,7 +6,7 @@ import { chain, short } from '@/lib/config';
 import { useWallet } from '@/lib/wallet';
 
 export function ConnectButton() {
-  const { account, chainId, connect, switchChain } = useWallet();
+  const { account, chainId, guest, connect, switchChain } = useWallet();
   const [err, setErr] = useState('');
   const run = (f: () => Promise<void>) => () => {
     setErr('');
@@ -27,5 +27,5 @@ export function ConnectButton() {
         {err && <span role="alert">{err}</span>}
       </span>
     );
-  return <span className="tag live mono">{short(account, 4)}</span>;
+  return <span className="tag live mono">{guest ? `Guest ${short(account, 4)}` : short(account, 4)}</span>;
 }

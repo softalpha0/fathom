@@ -1,7 +1,7 @@
 'use client';
 
 // Wallet connection through the browser wallet (window.ethereum: MetaMask, Rabby, Trust, OKX, and the in-app
-// browsers of mobile wallets). Also builds the Zama SDK for this wallet, lazily, because it loads WASM.
+// browsers of mobile wallets), or the guest wallet of this browser (lib/guest.ts). Also builds the Zama SDK for this wallet, lazily, because it loads WASM.
 import type { ZamaSDK } from '@zama-fhe/sdk';
 import type { Abi, Address, EIP1193Provider, Hex, WalletClient } from 'viem';
 import { createWalletClient, custom, numberToHex } from 'viem';
@@ -9,6 +9,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { chain, publicClient, rpcProvider, rpcUrls } from './config';
 import { installDevWallet } from './devWallet';
+import { forgetGuest, startGuest, STORED_AS, storedGuest } from './guest';
+import { localWallet } from './localWallet';
 
 declare global {
   interface Window {
@@ -20,7 +22,12 @@ interface Wallet {
   account?: Address;
   chainId?: number;
   hasWallet: boolean;
+  /** The account is this browser's guest wallet. */
+  guest: boolean;
   connect: () => Promise<void>;
+  /** Makes a guest wallet and waits for its tBNB. */
+  connectGuest: (step: (s: string) => void) => Promise<void>;
+  forgetGuest: () => void;
   switchChain: () => Promise<void>;
   /** Sends a transaction, waits for its receipt, and throws if it reverted. */
   write: (address: Address, abi: Abi, functionName: string, args: readonly unknown[]) => Promise<Hex>;
@@ -33,18 +40,67 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<Address>();
   const [chainId, setChainId] = useState<number>();
   const [hasWallet, setHasWallet] = useState(false);
+  const [guest, setGuest] = useState(false);
+  const guestRef = useRef<EIP1193Provider | null>(null);
   const sdkRef = useRef<{ account: Address; sdk: Promise<ZamaSDK> } | null>(null);
+
+  /** Uses this browser's guest wallet if there is one with tBNB, otherwise the browser wallet. */
+  const load = useCallback(() => {
+    const stored = storedGuest();
+    sdkRef.current = null;
+    if (stored?.funded) {
+      const { address, provider } = localWallet(stored.key);
+      guestRef.current = provider;
+      setGuest(true);
+      setAccount(address);
+      setChainId(chain.id);
+      return;
+    }
+    guestRef.current = null;
+    setGuest(false);
+    setAccount(undefined);
+    const eth = window.ethereum;
+    if (!eth) return;
+    void eth.request({ method: 'eth_accounts' }).then((a) => {
+      if (!guestRef.current) setAccount((a as Address[])[0]);
+    });
+    void eth.request({ method: 'eth_chainId' }).then((c) => {
+      if (!guestRef.current) setChainId(Number(c));
+    });
+  }, []);
 
   useEffect(() => {
     installDevWallet();
     const eth = window.ethereum;
-    if (!eth) return;
-    setHasWallet(true);
-    void eth.request({ method: 'eth_accounts' }).then((a) => setAccount((a as Address[])[0]));
-    void eth.request({ method: 'eth_chainId' }).then((c) => setChainId(Number(c)));
-    eth.on?.('accountsChanged', (a) => setAccount((a as Address[])[0]));
-    eth.on?.('chainChanged', (c) => setChainId(Number(c)));
-  }, []);
+    setHasWallet(!!eth);
+    load();
+    eth?.on?.('accountsChanged', (a) => {
+      if (!guestRef.current) setAccount((a as Address[])[0]);
+    });
+    eth?.on?.('chainChanged', (c) => {
+      if (!guestRef.current) setChainId(Number(c));
+    });
+    // Made or forgotten in another tab.
+    const other = (e: StorageEvent) => {
+      if (e.key === STORED_AS || e.key === null) load();
+    };
+    window.addEventListener('storage', other);
+    return () => {
+      window.removeEventListener('storage', other);
+    };
+  }, [load]);
+
+  const connectGuest = useCallback(
+    async (step: (s: string) => void) => {
+      await startGuest(step);
+      load();
+    },
+    [load],
+  );
+  const forget = useCallback(() => {
+    forgetGuest();
+    load();
+  }, [load]);
 
   const connect = useCallback(async () => {
     const eth = window.ethereum;
@@ -55,7 +111,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const switchChain = useCallback(async () => {
-    const eth = window.ethereum;
+    const eth = guestRef.current ?? window.ethereum;
     if (!eth) return;
     const id = numberToHex(chain.id);
     try {
@@ -79,8 +135,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const walletClient = useCallback((): WalletClient => {
-    if (!window.ethereum || !account) throw new Error('Connect your wallet first.');
-    return createWalletClient({ account, chain, transport: custom(window.ethereum) });
+    const eth = guestRef.current ?? window.ethereum;
+    if (!eth || !account) throw new Error('Connect your wallet first.');
+    return createWalletClient({ account, chain, transport: custom(eth) });
   }, [account]);
 
   const write = useCallback(
@@ -101,8 +158,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     if (!account) throw new Error('Connect your wallet first.');
     if (sdkRef.current?.account !== account) {
       const wc = walletClient();
+      // A guest signs without a pop-up, so its decryption key need not be stored: nothing is left once it is forgotten.
+      const isGuest = !!guestRef.current;
       const make = async () => {
-        const [{ ZamaSDK, indexedDBStorage }, { createConfig }, { web }, { bscTestnet: fheBscTestnet }] =
+        const [{ ZamaSDK, indexedDBStorage, memoryStorage }, { createConfig }, { web }, { bscTestnet: fheBscTestnet }] =
           await Promise.all([
             import('@zama-fhe/sdk'),
             import('@zama-fhe/sdk/viem'),
@@ -115,7 +174,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
             chains: [fheChain],
             publicClient,
             walletClient: wc,
-            storage: indexedDBStorage,
+            storage: isGuest ? memoryStorage : indexedDBStorage,
             relayers: { [fheChain.id]: web() },
           }),
         );
@@ -127,8 +186,19 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, [account, walletClient]);
 
   const value = useMemo(
-    () => ({ account, chainId, hasWallet, connect, switchChain, write, sdk }),
-    [account, chainId, hasWallet, connect, switchChain, write, sdk],
+    () => ({
+      account,
+      chainId,
+      hasWallet,
+      guest,
+      connect,
+      connectGuest,
+      forgetGuest: forget,
+      switchChain,
+      write,
+      sdk,
+    }),
+    [account, chainId, hasWallet, guest, connect, connectGuest, forget, switchChain, write, sdk],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

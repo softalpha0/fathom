@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { WalletProvider } from '@/lib/wallet';
 import { REPO_URL, SITE_URL } from '@/lib/config';
 import { ConnectButton } from '@/components/ConnectButton';
+import { GuestBar } from '@/components/GuestBar';
 import { Nav } from '@/components/Nav';
 
 import './globals.css';
@@ -52,6 +53,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <ConnectButton />
             </div>
           </header>
+          <GuestBar />
           {children}
           <footer>
             <div className="wrap">

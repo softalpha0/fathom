@@ -156,6 +156,30 @@ header.top button {
   color: var(--bad);
   font-size: 14px;
 }
+.guestbar {
+  border-bottom: 1px solid var(--ink);
+  background: var(--accent-soft);
+  font-size: 14px;
+}
+.guestbar .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 10px 0;
+}
+.guestbar p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+.guestbar button {
+  min-height: 40px;
+}
+.guestbar .row {
+  display: flex;
+  gap: 8px;
+}
 footer {
   margin-top: auto;
   padding: 32px 0 48px;
@@ -228,6 +252,10 @@ button.secondary:hover:enabled {
 button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+.guest-try {
+  margin-top: 20px;
 }
 
 /* The checkered block: an encrypted value (components/Cipher.tsx). Never decoration. */
