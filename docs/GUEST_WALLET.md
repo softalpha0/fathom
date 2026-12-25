@@ -1,6 +1,6 @@
 # Guest wallet: try Fathom without MetaMask
 
-Status, 25 Dec 2026: **built and tested on our PC; not deployed.** The site offers it once the service's address is set.
+Status, 25 Dec 2026: **the service runs on Railway** ([status](https://fathom-guest-production.up.railway.app/status)), and Railway's visitor address passed our check. One new guest went from the first tap to a decrypted fill with it, from the page on our PC at phone size. Not tested: a real phone.
 
 A visitor presses **Try as a guest, no wallet needed**. Their browser makes a wallet, our guest service sends it 0.001 tBNB for gas, and they trade as usual: test tokens, deposit, order, decrypt. There are no wallet pop-ups.
 
@@ -31,7 +31,7 @@ Code: [services/guest](../services/guest). It has its own wallet and does one th
 
 **Internet addresses.** The service keeps only a keyed hash (HMAC-SHA256, with a secret that is only in Railway) and deletes it after a day. It logs no address, wallet or hash. Railway sees visitors' addresses, as any host does.
 
-**The address comes from Railway's `X-Real-IP` header.** Railway's [documentation](https://docs.railway.com/networking/public-networking/specs-and-limits) names it as the visitor's address, and its staff [say](https://station.railway.com/questions/need-authoritative-client-ip-proxy-tru-090eac86) that Railway replaces a copy a visitor sends, but don't guarantee it for good. So the setup below tests it first. Without a usable header nobody is paid.
+**The address comes from Railway's `X-Real-IP` header.** Railway's [documentation](https://docs.railway.com/networking/public-networking/specs-and-limits) names it as the visitor's address, and its staff [say](https://station.railway.com/questions/need-authoritative-client-ip-proxy-tru-090eac86) that Railway replaces a copy a visitor sends, but don't guarantee it for good. So the setup below tests it first: [check-address.ts](../services/guest/check-address.ts) passed all three tests on 25 Dec 2026, run by the owner from one computer. That shows how Railway behaved that day, not that it always will. Without a usable header nobody is paid.
 
 **If it is off, empty or full,** the page says so and points to the recorded order, MetaMask and the faucet.
 
@@ -41,7 +41,7 @@ Code: [services/guest](../services/guest). It has its own wallet and does one th
 
 Tests, with no network and no key: `node --test services/guest/guests.test.ts`.
 
-## The first guest
+## The first guest, with the service on our PC
 
 On 25 Dec 2026 the service ran on our PC, with its daily total set to 1. A new guest pressed the button twice, refreshed the page while the payment was on its way, and went on with the same wallet:
 
@@ -50,6 +50,16 @@ On 25 Dec 2026 the service ran on our PC, with its daily total set to 1. A new g
 - "Forget this wallet" then deleted the key, and the next guest was refused because the day was full.
 
 Railway's visitor address was not part of this test: a stand-in set it.
+
+## The first guest, with the service on Railway
+
+On 25 Dec 2026, 20:13 to 20:21 UTC, a new guest used the page on our PC at phone size (375 px), with the service on Railway:
+
+- Paid [once](https://testnet.bscscan.com/tx/0xb09989bed75ec87d38b8ca1710c9749dddde8fb5e70d8ccef3cf564b80a7c72a). The wallet was ready about 9 seconds after the press, and `/status` went from 0 guests today to 1.
+- The deposit took about 69 seconds.
+- **The first order did not fill.** Order 61 arrived 19 seconds before its batch closed, too late for the demo bot to answer. The page said so, and the locked funds went back to the guest's encrypted balance.
+- **The second one did.** Order 62 filled in batch 984. The guest decrypted it on the page: 0.1 cWBNBMock at $464 = 46.4 cUSDCMock. Only that wallet can read this, so it is recorded by us.
+- Seven transactions cost the guest 0.000314279 tBNB.
 
 ## Setup
 
@@ -100,7 +110,7 @@ Done by the owner. Nobody else needs the key or the secret.
     node services/guest/check-address.ts https://YOUR-DOMAIN.up.railway.app
     ```
 13. Delete `GUEST_ADDRESS_CHECK`, set `GUEST_ON` to `on`, and deploy.
-14. Put the domain in `GUEST_URL` in [web/lib/guest.ts](../web/lib/guest.ts). Until then the site offers no guest wallet.
+14. Put the domain in `GUEST_URL` in [web/lib/guest.ts](../web/lib/guest.ts). Done on 25 Dec 2026. With no address there, the site offers no guest wallet.
 
 ## Running it
 

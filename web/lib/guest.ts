@@ -8,7 +8,7 @@ import { solvePuzzle } from './guest-puzzle';
 import type { GuestAnswer, Puzzle, Refusal } from './guest-status';
 
 /** The guest service's public address. Empty: there is none, and the page offers no guest wallet. */
-export const GUEST_URL = process.env.NEXT_PUBLIC_GUEST_URL ?? '';
+export const GUEST_URL = process.env.NEXT_PUBLIC_GUEST_URL ?? 'https://fathom-guest-production.up.railway.app';
 /** Below this a guest is told that gas is low. A first trade costs about 0.0002 tBNB (docs/GUEST_WALLET.md). */
 export const GUEST_LOW_GAS = 300_000_000_000_000n; // 0.0003 tBNB
 
