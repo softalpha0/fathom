@@ -164,7 +164,8 @@ export function MyOrders({
   return (
     <section>
       <h2 className="label">My orders</h2>
-      {!orders ? (
+      {!orders || (!o && selected !== undefined) ? (
+        // A selected order that is not in the list yet: the RPC node that answered is a block behind.
         <p className="muted">Loading…</p>
       ) : !o ? (
         <p className="muted">No orders yet from this wallet.</p>

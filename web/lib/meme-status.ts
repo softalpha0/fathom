@@ -3,7 +3,7 @@
 export const MEME_SERVICE = 'fathom-meme-service';
 
 /** The service's /status address. Empty while the service is not running: the page then says so. */
-export const MEME_STATUS_URL: string = '';
+export const MEME_STATUS_URL: string = 'https://fathom-meme-production.up.railway.app/status';
 
 /** What /status answers. Times are ISO strings from the service's clock. */
 export interface MemeReport {

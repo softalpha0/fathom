@@ -42,24 +42,30 @@ export function Funds({ refreshKey, onChange }: { refreshKey: number; onChange: 
       if (old && (old.base !== b || old.quote !== q)) setClear({});
       return { base: b, quote: q };
     });
+    return { base: b, quote: q };
   }, [account, VAULT, TOKENS]);
 
+  // Settlement changes the balance without a click here, so look again now and then.
   useEffect(() => {
-    void load();
+    const look = () => void load().catch(() => undefined); // the next look tries again
+    look();
+    const poll = setInterval(look, 15_000);
+    return () => clearInterval(poll);
   }, [load, refreshKey]);
 
   if (!account) return null;
 
   const decrypt = () =>
     reveal.run(async (step) => {
-      if (!handles) return;
       step(DECRYPTING);
+      const now = await load(); // the balance may have changed since the last look
+      if (!now) return;
       const out = await decryptHandles(
         await sdk(),
         'balance',
-        ASSETS.map((a) => ({ handle: handles[a], contract: VAULT })),
+        ASSETS.map((a) => ({ handle: now[a], contract: VAULT })),
       );
-      setClear({ base: out.get(handles.base), quote: out.get(handles.quote) });
+      setClear({ base: out.get(now.base), quote: out.get(now.quote) });
       return 'Decrypted in your browser.';
     });
 

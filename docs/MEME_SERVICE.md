@@ -1,6 +1,6 @@
 # The Four.meme market service
 
-Status, 25 Dec 2026: the code was tried on BSC testnet from one of our test wallets. Its own wallet, [0x10D9…8A57](https://testnet.bscscan.com/address/0x10D97B7849DcEe3860ac668EcB0EcE7C434c8A57), is created and funded. **It is not running on Railway yet** ([proposal and cost](MEME_SERVICE_PROPOSAL.md)).
+Status, 25 Dec 2026: **running on Railway** from its own wallet, [0x10D9…8A57](https://testnet.bscscan.com/address/0x10D97B7849DcEe3860ac668EcB0EcE7C434c8A57), funded to run until 22 Jan 2027. Live status: [/status](https://fathom-meme-production.up.railway.app/status). [Proposal and cost](MEME_SERVICE_PROPOSAL.md).
 
 It is an ordinary caller with no special rights: `update()`, `placeOrder` and `settle` are open to anyone. The code is in [services/meme](../services/meme).
 
@@ -38,9 +38,22 @@ On 24 Dec 2026, on BSC testnet, while Zama could not decrypt new values. The ser
 
 Not covered: the fill amounts, which were not decrypted; Railway; and the 2-minute time limits, which were added right after and are covered by the tests only.
 
+## Live on Railway
+
+On 25 Dec 2026 a throwaway test wallet traded on the `/meme` page, opened on our PC. All the wallets are ours. In each batch the service placed the other side and settled ([record](../evidence/data/fourmeme/service-live.json), which `pnpm verify` checks against the chain):
+
+| Batch | The visitor              | Answer         | Settlement                                                                                                       |
+| ----- | ------------------------ | -------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 325   | Bought 50,000,000 FTMEME | Order 16, sell | [transaction](https://testnet.bscscan.com/tx/0xa574852c8d9f90d21b810a93873c818f511e5d30f52f2b826015f1a80bbd9a97) |
+| 326   | Sold 30,000,000 FTMEME   | Order 18, buy  | [transaction](https://testnet.bscscan.com/tx/0xaece64535df6b3f8b7b81c66566cc4be0d947bcec60d88b77dbff3528d386c27) |
+
+The visitor decrypted both fills and its balance on the page. They were exact: 20,000,000 FTMEME and 99.5455 cUSDCMock left of 100. Those amounts are recorded by us, because only that wallet can read them.
+
+**Known limit.** If the service is stopped halfway through a deposit, the wrapped tokens stay in its own wallet, unused. This happened once, during the first deploy, with 1,000,000,000 FTMEME.
+
 ## Setup
 
-Approved by the owner on 25 Dec 2026. Steps 1 to 3 are done.
+Done by the owner on 25 Dec 2026.
 
 1. The owner created the wallet. This prints the address only; the key goes to `.env`:
    ```
@@ -60,7 +73,7 @@ Approved by the owner on 25 Dec 2026. Steps 1 to 3 are done.
    | `RAILWAY_DOCKERFILE_PATH`             | `services/meme/Dockerfile`     |
 
 7. **Settings → Networking → Generate Domain**, port `8080`.
-8. **Settings → Deploy:** health check path `/status`; restart **On Failure**, 100 retries; one replica; **Serverless** off; overlap empty or 0.
+8. **Settings → Deploy:** health check path `/status`, not `/health`; restart **On Failure**, 100 retries; one replica; **Serverless** off; overlap empty or 0.
 9. **Settings → Source → Connect Repo:** `softalpha0/fathom`, branch `feat/fourmeme` until it is merged, then `main`.
 10. **Watch paths:**
     ```
@@ -77,6 +90,6 @@ Approved by the owner on 25 Dec 2026. Steps 1 to 3 are done.
     /evidence/data/fourmeme/deployment.json
     ```
 11. **Deploy.** The log should show `service 0x10D9… always on`. A line that starts with `refusing to run:` says which setting is wrong; nothing was sent.
-12. Put the service's public `/status` address in `MEME_STATUS_URL` in [web/lib/meme-status.ts](../web/lib/meme-status.ts). While it is empty, the `/meme` page says that the service is offline and that nobody may take the other side.
+12. The service's public `/status` address is `MEME_STATUS_URL` in [web/lib/meme-status.ts](../web/lib/meme-status.ts). If it were empty, the `/meme` page would say that the service is offline.
 
 If the market had no `update()` for 30 minutes, it takes orders again about 30 minutes after the service starts.

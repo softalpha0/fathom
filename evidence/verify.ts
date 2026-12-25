@@ -255,7 +255,7 @@ for (const { file, rec } of records) {
   }
 }
 // The Four.meme market: every address, setting and list of its four contracts, the public side of its two
-// batches, and the trial of its service.
+// batches, the trial of its service, and the service running on Railway.
 {
   const load = (name: string) => JSON.parse(readFileSync(`evidence/data/fourmeme/${name}.json`, 'utf8')) as unknown;
   const launch = load('launch') as Launch;
@@ -270,6 +270,15 @@ for (const { file, rec } of records) {
         serviceChecks(
           publicClient,
           load('service-test') as ServiceTrial,
+          (load('deployment') as MemeDeployment).contracts.FathomMemeMarket,
+        ),
+    ],
+    [
+      'service-live',
+      () =>
+        serviceChecks(
+          publicClient,
+          load('service-live') as ServiceTrial,
           (load('deployment') as MemeDeployment).contracts.FathomMemeMarket,
         ),
     ],
