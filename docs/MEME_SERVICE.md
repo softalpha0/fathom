@@ -1,6 +1,6 @@
 # The Four.meme market service
 
-Status: **the code is written and was tried on BSC testnet from one of our test wallets. The service itself doesn't exist yet**: it has no wallet, and nothing runs on Railway. That needs the owner's yes ([proposal and cost](MEME_SERVICE_PROPOSAL.md)).
+Status, 25 Dec 2026: the code was tried on BSC testnet from one of our test wallets. Its own wallet, [0x10D9…8A57](https://testnet.bscscan.com/address/0x10D97B7849DcEe3860ac668EcB0EcE7C434c8A57), is created and funded. **It is not running on Railway yet** ([proposal and cost](MEME_SERVICE_PROPOSAL.md)).
 
 It is an ordinary caller with no special rights: `update()`, `placeOrder` and `settle` are open to anyone. The code is in [services/meme](../services/meme).
 
@@ -38,17 +38,19 @@ On 24 Dec 2026, on BSC testnet, while Zama could not decrypt new values. The ser
 
 Not covered: the fill amounts, which were not decrypted; Railway; and the 2-minute time limits, which were added right after and are covered by the tests only.
 
-## Setup, once approved
+## Setup
 
-Each step is the owner's.
+Approved by the owner on 25 Dec 2026. Steps 1 to 3 are done.
 
-1. Create the wallet. It prints the address only; the key goes to `.env`:
+1. The owner created the wallet. This prints the address only; the key goes to `.env`:
    ```
    node services/meme/new-wallet.ts
    ```
-2. Put the address in `SERVICE_ADDRESS` in [config.ts](../services/meme/config.ts). Until then the service refuses to run.
-3. Send the wallet 0.15 tBNB, and FTMEME to sell from our second wallet. It mints its own USDCMock.
-4. On Railway, add a second service from the same repository, with a volume at `/data` and these variables. **Seal** the key.
+2. Its address is `SERVICE_ADDRESS` in [config.ts](../services/meme/config.ts). The service refuses any other wallet.
+3. Funded to run until 22 Jan 2027: 0.1 tBNB, and [5,000,000,000 FTMEME](https://testnet.bscscan.com/tx/0x7935e084db9f6f37d08a1b0f18b5897778348e8208e26b0450c17051a05cfcc6) from our second wallet, not the creator's. It mints its own USDCMock. At 0.1 gwei the updates need about 0.03 tBNB.
+4. On Railway: **New → Empty Service**, named `fathom-meme`. Don't connect the repository yet.
+5. **Volume:** press Ctrl+K, add a volume, attach it to `fathom-meme`, mount path `/data`.
+6. **Variables.** Then open the 3-dot menu next to the key and choose **Seal**. Add no other key.
 
    | Name                                  | Value                          |
    | ------------------------------------- | ------------------------------ |
@@ -57,6 +59,24 @@ Each step is the owner's.
    | `RAILWAY_DEPLOYMENT_DRAINING_SECONDS` | `180`                          |
    | `RAILWAY_DOCKERFILE_PATH`             | `services/meme/Dockerfile`     |
 
-5. Deploy settings as for the BNB bot ([BOTS.md](BOTS.md)): health check `/status`, restart on failure, one replica, no overlap.
-6. Put the service's public `/status` address in `MEME_STATUS_URL` in [web/lib/meme-status.ts](../web/lib/meme-status.ts). While it is empty, the `/meme` page says that the service is offline and that nobody may take the other side.
-7. Watch paths: the BNB bot's list, with `/services/meme/**`, `/web/lib/meme-status.ts` and `/evidence/data/fourmeme/deployment.json` in place of `/Dockerfile` and `/evidence/data/deployments/**`.
+7. **Settings → Networking → Generate Domain**, port `8080`.
+8. **Settings → Deploy:** health check path `/status`; restart **On Failure**, 100 retries; one replica; **Serverless** off; overlap empty or 0.
+9. **Settings → Source → Connect Repo:** `softalpha0/fathom`, branch `feat/fourmeme` until it is merged, then `main`.
+10. **Watch paths:**
+    ```
+    /package.json
+    /pnpm-lock.yaml
+    /hardhat.config.ts
+    /contracts/**
+    /tasks/**
+    /scripts/**
+    /services/meme/**
+    /web/lib/rpc.ts
+    /web/lib/bot-status.ts
+    /web/lib/meme-status.ts
+    /evidence/data/fourmeme/deployment.json
+    ```
+11. **Deploy.** The log should show `service 0x10D9… always on`. A line that starts with `refusing to run:` says which setting is wrong; nothing was sent.
+12. Put the service's public `/status` address in `MEME_STATUS_URL` in [web/lib/meme-status.ts](../web/lib/meme-status.ts). While it is empty, the `/meme` page says that the service is offline and that nobody may take the other side.
+
+If the market had no `update()` for 30 minutes, it takes orders again about 30 minutes after the service starts.

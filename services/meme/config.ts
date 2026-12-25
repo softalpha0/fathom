@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 
 import type { Address } from 'viem';
 
-/** The service's own wallet, once the owner has created it (new-wallet.ts). Empty: the service refuses to run. */
-export const SERVICE_ADDRESS = '' as string;
+/** The service's own wallet (new-wallet.ts). It runs with no other. */
+export const SERVICE_ADDRESS = '0x10D97B7849DcEe3860ac668EcB0EcE7C434c8A57' as string;
 
 export const POLL_MS = 10_000;
 /** One request to Zama's relayer. Its own "not ready" answer took about 97 s on 24 Dec 2026. */
