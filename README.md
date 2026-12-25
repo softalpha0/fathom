@@ -147,7 +147,7 @@ Every handle written for a trader is allowed to that trader with `FHE.allow`. Te
 
 ## Roadmap
 
-- Hide the side with two-sided escrow.
+- Hide the side: every order locks both tokens, one of them zero. We [tested the cost](https://github.com/softalpha0/fathom/blob/bb45b43/docs/HIDDEN_SIDE.md) on a local mock: 8 orders fit in one settlement with a safe margin, against 12 today. Depositing only one token would still show the side. Not built.
 - "Dark first, lit fallback": route the unfilled rest to PancakeSwap.
 - Auditor access that expires. Today a grant lasts until the trader revokes it, and revoking stops new values only: an auditor can still decrypt the values they were already allowed to read.
 - More markets.
