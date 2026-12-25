@@ -93,7 +93,7 @@ Both sources are from December 2026. Neither BNB Chain nor Zama endorses Fathom.
 | Confidentiality design | [Who can see what](#what-stays-encrypted-and-who-can-decrypt-it), [what still leaks](#what-still-leaks), ACL tests in [test/attacks/07-acl.ts](test/attacks/07-acl.ts), owner power removed in [test/attacks/08-rogue-market.ts](test/attacks/08-rogue-market.ts), [attacks 3 to 12 on BSC testnet](docs/JUDGES.md#attacks-on-bsc-testnet)                                                                           |
 | End-to-end             | Live run on testnet: deposit, encrypted buy and sell, settle, cancel, withdraw, with all six decrypted values equal to the reference ([docs/JUDGES.md](docs/JUDGES.md)). Reference matcher: 100 of 100 batches matched on the mock ([test/reference/](test/reference/)), every decrypted value of the live run and 18 of 18 fills at 3 + 3 and 6 + 6 matched on testnet. `pnpm verify` totals: [Measured](#measured) |
 | User experience        | [Live app](https://fathom-ten-xi.vercel.app/), with a [recorded order to step through](https://fathom-ten-xi.vercel.app/#recorded-order) that needs no wallet, a [walkthrough](docs/JUDGES.md#walkthrough-of-the-site) and a [demo bot](docs/BOTS.md)                                                                                                                                                                |
-| Mainnet readiness      | Built on TFHE, the scheme standardised as ISO/IEC 28033-4. ERC-7984 tokens, measured gas and HCU per step and per batch ([docs/GAS.md](docs/GAS.md)), a vault with no owner after setup                                                                                                                                                                                                                              |
+| Mainnet readiness      | Built on TFHE, the scheme standardised as ISO/IEC 28033-4. ERC-7984 tokens, measured gas and HCU per step and per batch ([docs/GAS.md](docs/GAS.md)), a vault with no owner after setup. What is ready, what is blocked and what is still to do: [docs/MAINNET.md](docs/MAINNET.md)                                                                                                                                  |
 
 ## What stays encrypted and who can decrypt it
 
@@ -147,11 +147,11 @@ Every handle written for a trader is allowed to that trader with `FHE.allow`. Te
 
 ## Roadmap
 
-- Hide the side with two-sided escrow.
+- Hide the side: every order locks both tokens, one of them zero. We [tested the cost](https://github.com/softalpha0/fathom/blob/bb45b43/docs/HIDDEN_SIDE.md) on a local mock: 8 orders fit in one settlement with a safe margin, against 12 today. Depositing only one token would still show the side. Not built.
 - "Dark first, lit fallback": route the unfilled rest to PancakeSwap.
 - Auditor access that expires. Today a grant lasts until the trader revokes it, and revoking stops new values only: an auditor can still decrypt the values they were already allowed to read.
 - More markets.
-- Mainnet once Zama supports BSC mainnet.
+- Mainnet once Zama supports BSC mainnet, and after the work listed in [docs/MAINNET.md](docs/MAINNET.md).
 
 ## Docs
 
@@ -161,3 +161,7 @@ Every handle written for a trader is allowed to that trader with `FHE.allow`. Te
 - [docs/BOTS.md](docs/BOTS.md): the demo bot, where it runs, and how only one runs at a time
 - [docs/HOSTING.md](docs/HOSTING.md): how the web app is hosted, and its settings
 - [PRD.md](PRD.md): what Fathom is meant to do
+
+## Licence
+
+This repo started from Zama's [fhevm-hardhat-template](https://github.com/zama-ai/fhevm-hardhat-template) (BSD 3-Clause Clear), and [LICENSE](LICENSE) keeps its text and copyright line. Fathom's own contract files carry MIT headers. So does [FHECounter.sol](contracts/day1/FHECounter.sol), the template's example, which we kept unchanged for the Day 1 checks.
