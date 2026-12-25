@@ -119,7 +119,19 @@ The vault is separate from the BNB market's and is finalized: it lists only the 
 - **Batch 10, ordinary wallets.** One buy and one sell ([settlement](https://testnet.bscscan.com/tx/0xd86bbea5aa1342613748770c1c078a7e5e3d89cf41ea87f0f5d140197101bf20)). Neither fill is public.
 - **Batch 11, the creator sells to two buyers** ([settlement](https://testnet.bscscan.com/tx/0xe92ed91ae1251b6642a239b3260c902fa8d7065970f2ef999a34dc02c9b9e717)). Zama's access list on chain marks the creator's fill as public. Each buyer's fill is readable by that buyer and by none of our other wallets.
 
-**Not confirmed yet:** the fill amounts, and an actual decryption by anyone or refusal of a stranger. On 24 Dec, Zama's testnet relayer did not decrypt values created that day on BSC testnet, in Zama's own cUSDCMock token too. Older values still decrypted.
+**The fills, decrypted on 25 Dec 2026.** All five, and every vault balance after them, equal the plain-number reference matcher:
+
+| Batch | Order | Trader           | Side | Fill (FTMEME) | Who can read it  |
+| ----- | ----- | ---------------- | ---- | ------------- | ---------------- |
+| 10    | 0     | Our wallet (Bob) | Buy  | 1,000,000,000 | That trader only |
+| 10    | 1     | Our wallet       | Sell | 1,000,000,000 | That trader only |
+| 11    | 2     | **The creator**  | Sell | 600,000,000   | **Anyone**       |
+| 11    | 3     | Our wallet (Bob) | Buy  | 400,000,000   | That trader only |
+| 11    | 4     | Our wallet       | Buy  | 200,000,000   | That trader only |
+
+- **The creator's fill** was decrypted with no wallet at all, and Zama's contract on chain accepts the signatures on that value. `pnpm verify` checks them again. The creator's size, limit and locked amount are not public.
+- **The other four** were refused to a wallet that took no part, and the two buyers' fills were refused to the creator too. Their amounts are recorded by us: only those wallets can read them.
+- **It took a day.** On 24 Dec, Zama's testnet did not decrypt values created that day. On 25 Dec it did.
 
 Both settled at $4,545 per 1,000,000 units, which is $0.000000022725 per token.
 
@@ -200,7 +212,7 @@ We did not add a rule that stops settlement when the pool price is far from the 
 - **It needs regular `update()` calls** and someone on the other side. Nothing runs all the time yet, so it is often paused.
 - **Our pool is tiny,** about $45 on its BNB side, so its price is easy to move.
 - **The creator rule covers one address.** It is fixed when the market is deployed, and does not follow a later change of creator.
-- **Decryption depends on Zama's testnet.** On 24 Dec it did not decrypt that day's values for hours. Orders and settlement carried on.
+- **Decryption depends on Zama's testnet.** On 24 Dec it did not decrypt that day's values for hours; on 25 Dec they decrypted. Orders and settlement carried on.
 - **No outside audit.**
 
 ## Next milestone, not built: a market at graduation

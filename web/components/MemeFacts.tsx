@@ -66,19 +66,9 @@ export function WhoSeesWhat() {
               ['Limit', <Cipher key="limit" handle={creator.handles[1]} />],
               [
                 'Sold',
-                recorded.creatorFill !== null ? (
-                  <>
-                    <b>{tokensText(BigInt(recorded.creatorFill))} FTMEME</b>, public
-                  </>
-                ) : (
-                  <>
-                    <b>Anyone may decrypt this.</b>
-                    <Cipher
-                      handle={creator.handles[3]}
-                      note="Marked as public on chain. We have not decrypted it yet: Zama's testnet is slow with new values."
-                    />
-                  </>
-                ),
+                <>
+                  <b>{tokensText(BigInt(recorded.creatorFill))} FTMEME</b>, public
+                </>,
               ],
             ]}
           />

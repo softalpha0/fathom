@@ -38,6 +38,14 @@
           "vaultHandles": {
             "base": "0xd81139522dd6d0afb73f6f94d4331f7dfe7c1275e9ff00000000000000610500",
             "quote": "0x55652b51882a43ca4db4918c7acd3611186343d22dff00000000000000610500"
+          },
+          "recorded": {
+            "size": "6000",
+            "limitTick": 25,
+            "fill": "5000",
+            "vaultBase": "5000",
+            "vaultQuote": "37275000",
+            "matchesReference": true
           }
         },
         {
@@ -55,6 +63,14 @@
           "vaultHandles": {
             "base": "0x544c88aaefd990807463d964d088f056300cf3b3b1ff00000000000000610500",
             "quote": "0xe9facb40ca8e94d58d5166fe74170a6c4439f8cb7bff00000000000000610500"
+          },
+          "recorded": {
+            "size": "5000",
+            "limitTick": 15,
+            "fill": "5000",
+            "vaultBase": "0",
+            "vaultQuote": "22725000",
+            "matchesReference": true
           }
         }
       ]
@@ -85,6 +101,14 @@
           "vaultHandles": {
             "base": "0x9c4f476aec532fe2079336b05df0be44d41fb704f2ff00000000000000610500",
             "quote": "0xb8883abae6c7ed5159d0779d7b26c2fa4dd68003a7ff00000000000000610500"
+          },
+          "recorded": {
+            "size": "3000",
+            "limitTick": 15,
+            "fill": "3000",
+            "vaultBase": "0",
+            "vaultQuote": "13635000",
+            "matchesReference": true
           }
         },
         {
@@ -102,6 +126,14 @@
           "vaultHandles": {
             "base": "0x62abc2b423bd609bd8f966a4f4d40ada2569f5c2c3ff00000000000000610500",
             "quote": "0x355d2d0d369a112464d63e905cd9de5615ee579f07ff00000000000000610500"
+          },
+          "recorded": {
+            "size": "2000",
+            "limitTick": 25,
+            "fill": "2000",
+            "vaultBase": "7000",
+            "vaultQuote": "28185000",
+            "matchesReference": true
           }
         },
         {
@@ -119,6 +151,14 @@
           "vaultHandles": {
             "base": "0xc39a36d57f1bd471eb54bbcf7414f9831e593cb2a4ff00000000000000610500",
             "quote": "0x4d23c0961ff85905d1d83eeaa0c6f5ec80f0955cb3ff00000000000000610500"
+          },
+          "recorded": {
+            "size": "1500",
+            "limitTick": 25,
+            "fill": "1000",
+            "vaultBase": "1000",
+            "vaultQuote": "10455000",
+            "matchesReference": true
           }
         }
       ]
@@ -166,6 +206,84 @@
       "hash": "0xe92ed91ae1251b6642a239b3260c902fa8d7065970f2ef999a34dc02c9b9e717",
       "gasUsed": "1422686",
       "block": "150356505"
+    }
+  ],
+  "openedAt": "2026-12-25T13:40:07.715Z",
+  "note": "Everything under \"recorded\" was decrypted by the wallets that own it: nobody else can check it. The rest is public.",
+  "creatorFill": {
+    "handle": "0x69b7829cb97e9e3c9f3dcb787ac31749fc6e727620ff00000000000000610500",
+    "value": "3000",
+    "abiEncoded": "0x0000000000000000000000000000000000000000000000000000000000000bb8",
+    "decryptionProof": "0x071de73160756a48252bb629645596185f3e237328a757dd66590b46e75ca2b9c50a5fe61461c201db29bad9ee4f113f8b23761c546af3033db2a5d5622edde64b1cffb7d44570c4ed77095ac0dc3272c1b65bacfeb03ce3b531940b623b2c5de2df7aa1605413d08275718e4cdebb79c59876377f239b21ac1b15c2a1a9acc1f5a11c7c07d746d782fdf3d6bae3e1404249586ac98274d625ff382a180988d2477e2b087355bd9d18cf1ed4fe7a5b36acab73a14fcad09f082461b098574125f2d9841b97b4e1ce8df8b33ac7577a8255b93f005460137907522bd815eb4a0ee8aa18822e0fac6c3d746820364d5125f703886e39a3ee506c194c37f52d16299f5bdbab1c216a56e4ec863e5ba08584878089ae82f139a46d94f99d9ed04883957b4e9a8c2b81ad5ea57ad0d17a6788b4bf66f0c224d315fd73f4c288b1ad83144e5dc3dd1b5ac16a9fd54138f486997ac5dd422b8a31ecbfc355d1865080be399ca8f86c604ad80e5de6d4a67da1cf39594b1aed20fd84ec317d783f5c74624a11209684cc1bb33cb0c11a0eea3ce9676f2bbd5a96e8df9aca7bfa5090d1247944f14699b57915c0f290e9b2622f115cb9d486b564d1f3438f7a9c3fa4e0659017d3179d099d1c010700000000000000000000000000000000000000000000000000000000000001"
+  },
+  "checks": [
+    {
+      "check": "with no wallet, anyone decrypts the creator's fill: 3000 units",
+      "ok": true
+    },
+    {
+      "check": "Zama's KMS verifier accepts the signatures on that value",
+      "ok": true
+    },
+    {
+      "check": "the creator's size is not public",
+      "ok": true
+    },
+    {
+      "check": "the creator's limit is not public",
+      "ok": true
+    },
+    {
+      "check": "the creator's lock is not public",
+      "ok": true
+    },
+    {
+      "check": "Bob's fill of order 3 is not public",
+      "ok": true
+    },
+    {
+      "check": "the stranger is refused Bob's fill of order 3",
+      "ok": true
+    },
+    {
+      "check": "deployer's fill of order 4 is not public",
+      "ok": true
+    },
+    {
+      "check": "the stranger is refused deployer's fill of order 4",
+      "ok": true
+    },
+    {
+      "check": "Bob's fill of order 0 is not public",
+      "ok": true
+    },
+    {
+      "check": "the stranger is refused Bob's fill of order 0",
+      "ok": true
+    },
+    {
+      "check": "holder's fill of order 1 is not public",
+      "ok": true
+    },
+    {
+      "check": "the stranger is refused holder's fill of order 1",
+      "ok": true
+    },
+    {
+      "check": "the creator is refused Bob's fill",
+      "ok": true
+    },
+    {
+      "check": "the creator is refused deployer's fill",
+      "ok": true
+    },
+    {
+      "check": "the relayer refuses to decrypt a buyer fill publicly",
+      "ok": true
+    },
+    {
+      "check": "every fill and vault balance equals the plain reference matcher",
+      "ok": true
     }
   ]
 }
