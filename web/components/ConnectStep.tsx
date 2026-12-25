@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import { FAUCET_URL } from '@/lib/config';
-import { GUEST_URL, GuestRefused } from '@/lib/guest';
+import { GUEST_URL, guestPending, GuestRefused } from '@/lib/guest';
 import { guestsWelcome } from '@/lib/guest-status';
 import { useWallet } from '@/lib/wallet';
 
@@ -19,8 +19,8 @@ function useGuests() {
     if (!GUEST_URL) return;
     let live = true;
     fetch(`${GUEST_URL}/status`, { cache: 'no-store', signal: AbortSignal.timeout(10_000) })
-      .then(async (r) => guestsWelcome(await r.json()))
-      .catch(() => false)
+      .then(async (r) => guestsWelcome(await r.json()) || guestPending())
+      .catch(() => guestPending())
       .then((yes) => {
         if (live) setOpen(yes);
       });

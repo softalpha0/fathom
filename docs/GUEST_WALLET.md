@@ -16,7 +16,7 @@ It changes no contract and gives no special right: a guest wallet is an ordinary
 
 ## The service
 
-Code: [services/guest](../services/guest). It has its own wallet and does one thing: a plain transfer of 0.001 tBNB to a new address. On 25 Dec 2026 a guest's first trade (free tokens, deposit and one order, six transactions) cost 0.0002153 tBNB at 0.1 gwei.
+Code: [services/guest](../services/guest). It has its own wallet and does one thing: a plain transfer of 0.001 tBNB to a new address. On 25 Dec 2026 a guest's first trade (free tokens, deposit and one order, six transactions) cost 0.0002178 tBNB at 0.1 gwei.
 
 | Limit                | Value                                                                                  |
 | -------------------- | -------------------------------------------------------------------------------------- |
@@ -41,6 +41,16 @@ Code: [services/guest](../services/guest). It has its own wallet and does one th
 
 Tests, with no network and no key: `node --test services/guest/guests.test.ts`.
 
+## The first guest
+
+On 25 Dec 2026 the service ran on our PC, with its daily total set to 1. A new guest pressed the button twice, refreshed the page while the payment was on its way, and went on with the same wallet:
+
+- Paid [once](https://testnet.bscscan.com/tx/0x7f1d60a517a9a36c57983dccae2393d52bfd79c141f04a6b333ca78d722ffd68). The wallet was ready about 9 seconds after the first press.
+- Order 59 filled in batch 972. The guest decrypted it on the page: 0.1 cWBNBMock at $464 = 46.4 cUSDCMock. Only that wallet can read this, so it is recorded by us.
+- "Forget this wallet" then deleted the key, and the next guest was refused because the day was full.
+
+Railway's visitor address was not part of this test: a stand-in set it.
+
 ## Setup
 
 Done by the owner. Nobody else needs the key or the secret.
@@ -49,7 +59,7 @@ Done by the owner. Nobody else needs the key or the secret.
    ```
    node services/guest/new-wallet.ts
    ```
-2. Send that address 0.05 tBNB. That pays for 49 guests at 0.1 gwei.
+2. Send that address tBNB. 0.05 pays for 49 guests at 0.1 gwei, 0.1 for 99. Done on 25 Dec 2026 with 0.1, for [0x1424…2B58](https://testnet.bscscan.com/address/0x1424A6AeA76672e8A494d785fB0D11377c252B58).
 3. Make the secret, and keep it for step 6. It is not a wallet key; if it is lost, use a new one:
    ```
    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
@@ -84,7 +94,7 @@ Done by the owner. Nobody else needs the key or the secret.
     /web/lib/bot-status.ts
     /web/lib/guest-status.ts
     ```
-11. **Deploy.** The log should end with `guests are off: 20 left today, balance for 49`. A line that starts with `refusing to run:` says which setting is wrong; nothing was sent.
+11. **Deploy.** The log should end with `guests are off: 20 left today, balance for 98`. A line that starts with `refusing to run:` says which setting is wrong; nothing was sent.
 12. **Test the visitor's address,** from your own computer without a VPN. It must say PASS three times. If not, stop here:
     ```
     node services/guest/check-address.ts https://YOUR-DOMAIN.up.railway.app

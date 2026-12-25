@@ -69,6 +69,9 @@ async function ask(path: string, body: object): Promise<GuestAnswer | Puzzle> {
   }
 }
 
+/** A try that did not finish, for example because the page was refreshed. It can go on even when no new guest can start. */
+export const guestPending = () => storedGuest()?.funded === false;
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const hasGas = (address: Address) => publicClient.getBalance({ address }).then((b) => b > 0n, () => false); // prettier-ignore
 
@@ -94,8 +97,9 @@ export async function startGuest(step: (s: string) => void): Promise<void> {
     }
     if ('challenge' in answer) throw new GuestRefused('invalid');
     if (answer.state === 'refused' && !['busy', 'puzzle', 'unavailable'].includes(answer.why)) {
-      // This address will never be paid, so the next try makes a new one.
-      if (answer.why === 'used' && !(await hasGas(address))) forgetGuest();
+      // This address was not paid and has nothing, so its key is not kept: a kept key means tBNB may be on its way.
+      const balance = await publicClient.getBalance({ address }).catch(() => undefined);
+      if (balance === 0n) forgetGuest();
       throw new GuestRefused(answer.why);
     }
     // One lost reply is not the end: the tBNB may be on its way.
