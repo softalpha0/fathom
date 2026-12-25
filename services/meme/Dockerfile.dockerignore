@@ -1,0 +1,16 @@
+# Only what the service needs, and never a key.
+*
+!package.json
+!pnpm-lock.yaml
+!tsconfig.json
+!hardhat.config.ts
+!contracts
+!tasks
+!scripts
+!services
+!web/lib/rpc.ts
+!web/lib/bot-status.ts
+!web/lib/meme-status.ts
+!evidence/data/fourmeme
+**/.env
+**/.env.*

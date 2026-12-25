@@ -8,6 +8,7 @@ import { REPO_URL } from '@/lib/config';
 const pages = [
   ['/', 'Home'],
   ['/trade', 'Trade'],
+  ['/meme', 'Meme'],
   ['/auditor', 'Auditor'],
 ] as const;
 

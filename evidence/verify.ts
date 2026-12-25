@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { Address, Hex } from 'viem';
+import type { Address, Hex, TransactionReceipt } from 'viem';
 import {
   createPublicClient,
   http,
@@ -18,6 +18,16 @@ import {
 import { bsc, bscTestnet } from 'viem/chains';
 
 import { decodePlaceOrder, looksLikeHandle, placeOrderAbi } from '../scripts/lib/leaks.ts';
+import {
+  deploymentChecks,
+  type Launch,
+  type MemeDeployment,
+  type MemeTrades,
+  serviceChecks,
+  type ServiceTrial,
+  tradeChecks,
+} from './fourmeme/checks.ts';
+import { COUNT, countTokens, EXCLUDED, SCAN, type Scan } from './fourmeme/sandwich-tokens.ts';
 import { amountInFor, amountOutFor, decodeRouterSwap } from './fixtures/router.ts';
 import { MAINNET_RPCS, pickRpc } from './fixtures/rpc.ts';
 
@@ -148,7 +158,9 @@ const vaultViews = [
 // Every recorded market: a transaction to one of them may be a placeOrder, whose calldata is checked.
 const markets = records.flatMap(({ rec }) =>
   // Deployment records keep `market` as an object (settings); attack runs keep its address.
-  [rec.contracts?.FathomMarket, rec.market].filter((a): a is Address => typeof a === 'string' && isAddress(a)),
+  [rec.contracts?.FathomMarket, rec.contracts?.FathomMemeMarket, rec.market].filter(
+    (a): a is Address => typeof a === 'string' && isAddress(a),
+  ),
 );
 const isMarket = (a?: Address | null) => !!a && markets.some((m) => isAddressEqual(m, a));
 
@@ -206,8 +218,18 @@ for (const { file, rec } of records) {
         );
     }
   }
-  for (const tx of rec.txs) {
-    const r = await publicClient.getTransactionReceipt({ hash: tx.hash }).catch(() => undefined);
+  // Read eight at a time, then checked one by one.
+  const receipts: (TransactionReceipt | undefined)[] = [];
+  for (let i = 0; i < rec.txs.length; i += 8)
+    receipts.push(
+      ...(await Promise.all(
+        rec.txs
+          .slice(i, i + 8)
+          .map((tx) => publicClient.getTransactionReceipt({ hash: tx.hash }).catch(() => undefined)),
+      )),
+    );
+  for (const [i, tx] of rec.txs.entries()) {
+    const r = receipts[i];
     if (!r) {
       fail(`${tx.label}: ${tx.hash} not found`);
       continue;
@@ -230,6 +252,45 @@ for (const { file, rec } of records) {
     else if (tx.block && r.blockNumber.toString() !== tx.block)
       fail(`${tx.label}: block ${r.blockNumber}, recorded ${tx.block}`);
     else ok++;
+  }
+}
+// The Four.meme market: every address, setting and list of its four contracts, the public side of its two
+// batches, the trial of its service, and the service running on Railway.
+{
+  const load = (name: string) => JSON.parse(readFileSync(`evidence/data/fourmeme/${name}.json`, 'utf8')) as unknown;
+  const launch = load('launch') as Launch;
+  if (!(load('trades') as MemeTrades).creatorFill)
+    console.log("NOT CHECKED: the creator's fill amount in fourmeme/trades.json has not been opened yet");
+  for (const [name, run] of [
+    ['deployment', () => deploymentChecks(publicClient, load('deployment') as MemeDeployment, launch)],
+    ['trades', () => tradeChecks(publicClient, load('trades') as MemeTrades, launch.token.creator)],
+    [
+      'service-test',
+      () =>
+        serviceChecks(
+          publicClient,
+          load('service-test') as ServiceTrial,
+          (load('deployment') as MemeDeployment).contracts.FathomMemeMarket,
+        ),
+    ],
+    [
+      'service-live',
+      () =>
+        serviceChecks(
+          publicClient,
+          load('service-live') as ServiceTrial,
+          (load('deployment') as MemeDeployment).contracts.FathomMemeMarket,
+        ),
+    ],
+  ] as const) {
+    const checks = await run();
+    for (const [what, good] of checks) {
+      if (good) ok++;
+      else fail(`fourmeme/${name}.json: ${what}`);
+    }
+    console.log(
+      `evidence/data/fourmeme/${name}.json\n  the Four.meme market: ${checks.length} checks against the chain`,
+    );
   }
 }
 // The recorded batch shown on the site ("See a real order"): everything on its public side is what the chain says.
@@ -366,6 +427,42 @@ if (mainnetUrl) {
     }
   console.log(`  ${fixtures.cases.length} sandwich cases, ${fixtures.cases.length * 3} mainnet transactions checked`);
 
+  // Which token each victim traded: every pool's two tokens as recorded, and the excluded tokens are what they are
+  // called, on BSC mainnet. The count itself is recomputed below, without the network.
+  {
+    const { cases, zeroLossCases } = JSON.parse(readFileSync(SCAN, 'utf8')) as Scan;
+    const pools = [...new Map([...cases, ...zeroLossCases].map((c) => [c.pool.toLowerCase(), c])).values()];
+    const abi = parseAbi([
+      'function token0() view returns (address)',
+      'function token1() view returns (address)',
+      'function symbol() view returns (string)',
+    ]);
+    const poolTokens = await mainnet.multicall({
+      contracts: pools.flatMap((c) =>
+        (['token0', 'token1'] as const).map((functionName) => ({ address: c.pool, abi, functionName })),
+      ),
+      allowFailure: false,
+    });
+    const symbols = await mainnet.multicall({
+      contracts: EXCLUDED.map((t) => ({ address: t.address, abi, functionName: 'symbol' as const })),
+      allowFailure: false,
+    });
+    const checks: [string, boolean][] = [
+      ...pools.map((c, i): [string, boolean] => [
+        `the two tokens of pool ${c.pool}`,
+        isAddressEqual(poolTokens[2 * i], c.token0) &&
+          isAddressEqual(poolTokens[2 * i + 1], c.token1) &&
+          [c.token0, c.token1].some((t) => isAddressEqual(t, c.tradedToken.address)),
+      ]),
+      ...EXCLUDED.map((t, i): [string, boolean] => [`${t.symbol} at ${t.address}`, symbols[i] === t.symbol]),
+    ];
+    for (const [what, good] of checks) {
+      if (good) ok++;
+      else fail(`${COUNT}: ${what}`);
+    }
+    console.log(`${COUNT}\n  ${pools.length} pools and ${EXCLUDED.length} excluded tokens checked on BSC mainnet`);
+  }
+
   // The mainnet case shown on the site ("Two traders"): its terms, amounts and loss, from the chain again, and that
   // it is the largest of the cases whose victim called the PancakeSwap router.
   const file = 'evidence/data/two-traders.json';
@@ -500,6 +597,26 @@ if (mainnetUrl) {
     else fail(`${FIXTURES}: ${what}`);
   }
   console.log(`  summary re-computed: ${sums.length} checks`);
+}
+// The count of victims by token is recomputed from the scan, and agrees with the README's default-list number.
+{
+  const recorded = JSON.parse(readFileSync(COUNT, 'utf8')) as ReturnType<typeof countTokens>;
+  const checks: [string, boolean][] = [
+    [
+      'the count, recomputed from the scan',
+      JSON.stringify(countTokens(JSON.parse(readFileSync(SCAN, 'utf8')) as Scan)) === JSON.stringify(recorded),
+    ],
+    ['its victims = the cases in the scan', recorded.victims === fixtureFile.casesFound],
+    [
+      "its count off PancakeSwap's default list = the README's",
+      recorded.offPancakeSwapDefaultList === fixtureFile.defaultList?.casesOffList,
+    ],
+  ];
+  for (const [what, good] of checks) {
+    if (good) ok++;
+    else fail(`${COUNT}: ${what}`);
+  }
+  console.log(`${COUNT}\n  the count re-computed: ${checks.length} checks`);
 }
 
 console.log(`${ok} checks passed, ${bad} failed`);

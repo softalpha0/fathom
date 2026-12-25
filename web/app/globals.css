@@ -883,6 +883,33 @@ p.status.err {
 .status.ok b {
   color: var(--good);
 }
+/* The meme market: what is public, and what the token is */
+.meme-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 350px;
+  gap: 56px;
+  margin-bottom: 72px;
+}
+.meme-facts h2 {
+  margin-bottom: 16px;
+  font-size: 30px;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.meme-facts h3 {
+  margin: 36px 0 8px;
+  font-size: 22px;
+}
+.meme-facts tbody th {
+  color: var(--muted);
+}
+@media (max-width: 1080px) {
+  .meme-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+}
+
 .txs {
   display: flex;
   flex-wrap: wrap;

@@ -8,6 +8,7 @@ const typescriptFiles = [
   'tasks/**/*.ts',
   'test/**/*.ts',
   'evidence/**/*.ts',
+  'services/**/*.ts',
 ];
 
 export default [
@@ -42,7 +43,7 @@ export default [
   },
   {
     // Command-line scripts print gas figures and decrypted values.
-    files: ['scripts/**/*.ts', 'evidence/**/*.ts', 'test/**/*.ts'],
+    files: ['scripts/**/*.ts', 'evidence/**/*.ts', 'services/**/*.ts', 'test/**/*.ts'],
     rules: {
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true, allowBoolean: true }],
     },

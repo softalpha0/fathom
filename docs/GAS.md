@@ -39,6 +39,24 @@ A full batch of 6 + 6 uses 81% of the 20M HCU transaction limit and 66% of the 5
 - **Price cap.** Prices go up to `PRICE_CAP` = $100,000, so one order is at most `MAX_SIZE` = 2^64 / 100,000, about 184 million base tokens at 6 decimals. No size × price product can overflow `euint64`.
 - **Stale prices.** Opening a ladder and settling both reject a price older than 2 hours. Over 60 rounds read on 20 Dec, the feed's updates were 30 to 3,631 seconds apart (median 2,130), so a 1-hour limit would sometimes reject a working feed.
 
+## Four.meme market: measured gas
+
+From BSC testnet receipts of 24 Dec 2026 ([deployment.json](../evidence/data/fourmeme/deployment.json), [deposits.json](../evidence/data/fourmeme/deposits.json), [trades.json](../evidence/data/fourmeme/trades.json), [updates.json](../evidence/data/fourmeme/updates.json)). `pnpm verify` compares each with the chain.
+
+| Step                                                | Gas              |
+| --------------------------------------------------- | ---------------- |
+| Deploy MemeWrapper                                  | 2,481,170        |
+| Deploy MemePriceFeed                                | 857,450          |
+| Deploy FathomVault                                  | 1,632,825        |
+| Deploy FathomMemeMarket                             | 2,827,014        |
+| List two tokens and the market, finalize            | 276,954          |
+| Wrap FTMEME                                         | 374,222, 386,471 |
+| Deposit                                             | 688,232–698,108  |
+| `placeOrder`                                        | 939,036–991,017  |
+| `settle`, 1 buy + 1 sell                            | 992,007          |
+| `settle`, 2 buys + 1 sell, creator's fill is public | 1,422,686        |
+| `update()` of the price feed                        | 84,453           |
+
 ## 1. fhEVM on chain 97
 
 - `ZamaBscConfig` covers chain 97, and its addresses match the docs and have code on-chain.

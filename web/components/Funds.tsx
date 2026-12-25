@@ -4,19 +4,9 @@
 import type { Hex } from 'viem';
 import { useCallback, useEffect, useState } from 'react';
 
-import {
-  type Asset,
-  erc20Abi,
-  fmt,
-  parseAmount,
-  publicClient,
-  TOKENS,
-  VAULT,
-  vaultAbi,
-  wrapperAbi,
-} from '@/lib/config';
-import { DEFAULT_DEPOSIT, DEFAULT_DEPOSIT_ASSET } from '@/lib/defaults';
+import { type Asset, erc20Abi, publicClient, vaultAbi, wrapperAbi } from '@/lib/config';
 import { DECRYPTING, decryptHandles, encryptValues } from '@/lib/fhe';
+import { useVenue } from '@/lib/venue';
 import { useWallet } from '@/lib/wallet';
 
 import { Cipher } from './Cipher';
@@ -27,10 +17,11 @@ const ASSETS: Asset[] = ['base', 'quote'];
 
 export function Funds({ refreshKey, onChange }: { refreshKey: number; onChange: () => void }) {
   const { account, write, sdk } = useWallet();
+  const { vault: VAULT, tokens: TOKENS, defaults, amount: show, parse } = useVenue();
   const [handles, setHandles] = useState<Record<Asset, Hex> | null>(null);
   const [clear, setClear] = useState<Partial<Record<Asset, bigint>>>({});
-  const [asset, setAsset] = useState<Asset>(DEFAULT_DEPOSIT_ASSET);
-  const [amount, setAmount] = useState(DEFAULT_DEPOSIT[DEFAULT_DEPOSIT_ASSET]);
+  const [asset, setAsset] = useState<Asset>(defaults.depositAsset);
+  const [amount, setAmount] = useState(defaults.deposit[defaults.depositAsset]);
   const [mode, setMode] = useState<'deposit' | 'withdraw'>('deposit');
   const act = useAction();
   const reveal = useAction();
@@ -51,37 +42,56 @@ export function Funds({ refreshKey, onChange }: { refreshKey: number; onChange: 
       if (old && (old.base !== b || old.quote !== q)) setClear({});
       return { base: b, quote: q };
     });
-  }, [account]);
+    return { base: b, quote: q };
+  }, [account, VAULT, TOKENS]);
 
+  // Settlement changes the balance without a click here, so look again now and then.
   useEffect(() => {
-    void load();
+    const look = () => void load().catch(() => undefined); // the next look tries again
+    look();
+    const poll = setInterval(look, 15_000);
+    return () => clearInterval(poll);
   }, [load, refreshKey]);
 
   if (!account) return null;
 
   const decrypt = () =>
     reveal.run(async (step) => {
-      if (!handles) return;
       step(DECRYPTING);
+      const now = await load(); // the balance may have changed since the last look
+      if (!now) return;
       const out = await decryptHandles(
         await sdk(),
         'balance',
-        ASSETS.map((a) => ({ handle: handles[a], contract: VAULT })),
+        ASSETS.map((a) => ({ handle: now[a], contract: VAULT })),
       );
-      setClear({ base: out.get(handles.base), quote: out.get(handles.quote) });
+      setClear({ base: out.get(now.base), quote: out.get(now.quote) });
       return 'Decrypted in your browser.';
     });
 
   const submit = () =>
     act.run(async (step, tx) => {
       const t = TOKENS[asset];
-      const value = parseAmount(amount);
+      const value = parse(asset, amount);
       if (value === 0n) throw new Error('Enter an amount above 0.');
-      const rate = 10n ** BigInt(t.underlyingDecimals - t.decimals);
       if (mode === 'deposit') {
-        const underlying = value * rate;
-        step(`1/5 Minting ${amount} ${t.underlyingSymbol} test tokens (free)…`);
-        tx('mint', await write(t.underlying, erc20Abi, 'mint', [account, underlying]));
+        const underlying = value * t.rate;
+        if (t.mintable) {
+          step(`1/5 Minting ${amount} ${t.underlyingSymbol} test tokens (free)…`);
+          tx('mint', await write(t.underlying, erc20Abi, 'mint', [account, underlying]));
+        } else {
+          step(`1/5 Checking the ${t.symbol} in your wallet…`);
+          const held = (await publicClient.readContract({
+            address: t.underlying,
+            abi: erc20Abi,
+            functionName: 'balanceOf',
+            args: [account],
+          })) as bigint;
+          if (held < underlying)
+            throw new Error(
+              `Your wallet holds ${show(asset, held / t.rate)} ${t.symbol}. To get some, buy it here first: what you buy goes into your encrypted balance, and you can sell it from there.`,
+            );
+        }
         step('2/5 Approving the wrapper…');
         tx('approve', await write(t.underlying, erc20Abi, 'approve', [t.wrapper, underlying]));
         step(`3/5 Wrapping into ${t.symbol} (the encrypted token)…`);
@@ -141,7 +151,7 @@ export function Funds({ refreshKey, onChange }: { refreshKey: number; onChange: 
                   <Cipher handle={handles[a]} />
                 )}
               </td>
-              <td>{clear[a] !== undefined ? <b>{fmt(clear[a])}</b> : <span className="muted">hidden</span>}</td>
+              <td>{clear[a] !== undefined ? <b>{show(a, clear[a])}</b> : <span className="muted">hidden</span>}</td>
             </tr>
           ))}
         </tbody>
@@ -155,7 +165,7 @@ export function Funds({ refreshKey, onChange }: { refreshKey: number; onChange: 
         <button
           aria-pressed={mode === 'deposit'}
           onClick={() => {
-            if (mode === 'withdraw') setAmount(DEFAULT_DEPOSIT[asset]); // the token may have changed meanwhile
+            if (mode === 'withdraw') setAmount(defaults.deposit[asset]); // the token may have changed meanwhile
             setMode('deposit');
           }}
         >
@@ -174,7 +184,7 @@ export function Funds({ refreshKey, onChange }: { refreshKey: number; onChange: 
             onChange={(e) => {
               const a = e.target.value as Asset;
               setAsset(a);
-              if (mode === 'deposit') setAmount(DEFAULT_DEPOSIT[a]);
+              if (mode === 'deposit') setAmount(defaults.deposit[a]);
             }}
           >
             {ASSETS.map((a) => (
@@ -191,11 +201,19 @@ export function Funds({ refreshKey, onChange }: { refreshKey: number; onChange: 
       </div>
       <p className="small muted">
         {mode === 'deposit'
-          ? 'Mints free test tokens, wraps them into the encrypted token and deposits them: up to 5 wallet confirmations the first time, 4 after.'
+          ? TOKENS[asset].mintable
+            ? 'Mints free test tokens, wraps them into the encrypted token and deposits them: up to 5 wallet confirmations the first time, 4 after.'
+            : `Wraps ${TOKENS[asset].symbol} from your wallet into the encrypted token and deposits it: up to 4 wallet confirmations. This amount is public, because it leaves your wallet as an ordinary transfer. It goes in steps of ${show(asset, 1n)}.`
           : 'Sends tokens from the vault back to your wallet, as the encrypted token.'}
       </p>
       <button onClick={submit} disabled={act.busy}>
-        {act.busy ? 'Working…' : mode === 'deposit' ? 'Get test tokens and deposit' : 'Withdraw'}
+        {act.busy
+          ? 'Working…'
+          : mode === 'withdraw'
+            ? 'Withdraw'
+            : TOKENS[asset].mintable
+              ? 'Get test tokens and deposit'
+              : `Deposit ${TOKENS[asset].symbol}`}
       </button>
       <Status s={act} />
     </section>

@@ -30,10 +30,18 @@ jobs:
         run: pnpm test:attacks
       - name: Reference matcher (100 random batches)
         run: pnpm test:reference
+      - name: Meme market (price adapter, creator rule, units, attack, HCU, 30 random batches)
+        run: npx hardhat test test/meme/PriceFeed.ts test/meme/Market.ts test/meme/Units.ts test/meme/LargeHolder.ts test/meme/HCU.ts test/meme/Reference.ts
+        env:
+          MEME_REF_BATCHES: '30'
       - name: Demo bot (one bot per wallet, clean shutdown, read-only status, trades while Zama is slow)
         run: pnpm test:bots
       - name: Site message when Zama's testnet is slow to decrypt
         run: node --test test/DecryptNotReady.ts
+      - name: Meme market service (never waits for Zama's relayer, own wallet only, read-only status)
+        run: node --test services/meme/service.test.ts
+      - name: Meme page (token amounts and prices, when it is paused, whether the service is running)
+        run: node --test test/meme/Page.ts
       - name: Proof table in sync with evidence/data
         run: pnpm proof --check
       - name: Web app data in sync with the deployment record
@@ -81,6 +89,18 @@ jobs:
           refuses 'BOT_PRIVATE_KEY is not set'
           # A throwaway key made here, for a wallet that holds nothing.
           refuses 'not to the bot wallet' -e BOT_PRIVATE_KEY="$(openssl rand -hex 32)"
+      - name: The meme market service's image, with the same checks
+        run: |
+          docker build -t fathom-meme -f services/meme/Dockerfile .
+          docker run --rm fathom-meme sh -c 'test ! -e .env && test ! -e .git'
+          refuses() {
+            want="$1"; shift
+            if out=$(docker run --rm "$@" fathom-meme 2>&1); then echo "it ran"; exit 1; fi
+            echo "$out"
+            echo "$out" | grep -q "$want"
+          }
+          refuses 'MEME_BOT_PRIVATE_KEY is not set'
+          refuses 'no wallet yet\|not to the service' -e MEME_BOT_PRIVATE_KEY="$(openssl rand -hex 32)"
 
   slither:
     runs-on: ubuntu-latest
@@ -110,3 +130,6 @@ jobs:
       # docs/SLITHER.md; the check stays on. The runner image has another solc on PATH, so the pinned one is passed.
       - name: Slither
         run: pnpm slither --solc "$RUNNER_TEMP/solc-0.8.27"
+      - name: Slither (meme market, price adapter and wrapper)
+        if: always()
+        run: slither contracts/meme/FathomMemeMarket.sol --fail-high --solc "$RUNNER_TEMP/solc-0.8.27"

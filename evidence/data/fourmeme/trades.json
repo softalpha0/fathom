@@ -1,0 +1,289 @@
+{
+  "chainId": 97,
+  "runAt": "2026-12-24T14:06:13.678Z",
+  "label": "Test token, no value: launched with OpenFour's official developer toolkit, on our own testnet fork.",
+  "script": "evidence/fourmeme/run.ts trade, then open",
+  "market": "0x04360bd042c0aaaad410a4d03b5953ca303578d0",
+  "wallets": {
+    "creator": "0xE0B0Bc9b28693D24c74EB77dc0B70aFB204457Cf",
+    "holder": "0x9EA69bA23504174394F00f86Fb9AecbE34CAB0fA",
+    "Bob": "0xB5fC593d55dEa616962DC4A8F6510F5fFD39609F",
+    "deployer": "0x9E684d923a3294F977aE454167c64E97daB83aF2",
+    "stranger": "0x42D611591EFADEE7198CB9766F183A2bEDA4D7fE"
+  },
+  "batches": [
+    {
+      "name": "Batch of ordinary wallets",
+      "batch": "10",
+      "price": "4545",
+      "ladder": {
+        "basePrice": "3645",
+        "tickSize": "45",
+        "numTicks": 41
+      },
+      "settleTx": "0xd86bbea5aa1342613748770c1c078a7e5e3d89cf41ea87f0f5d140197101bf20",
+      "orders": [
+        {
+          "who": "Bob",
+          "trader": "0xB5fC593d55dEa616962DC4A8F6510F5fFD39609F",
+          "id": "0",
+          "isBuy": true,
+          "tx": "0x7c0d0673f962203aa3e89ce1d5f0ae3e1417f7d1157f0ed9400f2f8c6ce41839",
+          "handles": [
+            "0xda817256c0a5a8b56e24e2e19863f814f38e40f681ff00000000000000610500",
+            "0x8746747ffe46e5823228ee7605f4fff1762e7e4cab0100000000000000610200",
+            "0x6684ec680a9271e5c5c444c5197798ecee88f9f934ff00000000000000610500",
+            "0x3145cc39b06245be03a4a0b0f494d521072f5c9056ff00000000000000610500"
+          ],
+          "vaultHandles": {
+            "base": "0xd81139522dd6d0afb73f6f94d4331f7dfe7c1275e9ff00000000000000610500",
+            "quote": "0x55652b51882a43ca4db4918c7acd3611186343d22dff00000000000000610500"
+          },
+          "recorded": {
+            "size": "6000",
+            "limitTick": 25,
+            "fill": "5000",
+            "vaultBase": "5000",
+            "vaultQuote": "37275000",
+            "matchesReference": true
+          }
+        },
+        {
+          "who": "holder",
+          "trader": "0x9EA69bA23504174394F00f86Fb9AecbE34CAB0fA",
+          "id": "1",
+          "isBuy": false,
+          "tx": "0x88f76daee3abc1a1d1d0cbdd804d18f765e9caa984e383bcdf58ddcb9bb57d5c",
+          "handles": [
+            "0x172c201d03b08086c3a95bf0714742e010fd41ce6eff00000000000000610500",
+            "0x156c161261c9c65fd1775c0c3012f9fb15d7a98cf50100000000000000610200",
+            "0xace1c35109bbd19c32a2d8e590be6487d4849134f1ff00000000000000610500",
+            "0xc761a5952ab16bf9724542512436b58b926d15f2f1ff00000000000000610500"
+          ],
+          "vaultHandles": {
+            "base": "0x544c88aaefd990807463d964d088f056300cf3b3b1ff00000000000000610500",
+            "quote": "0xe9facb40ca8e94d58d5166fe74170a6c4439f8cb7bff00000000000000610500"
+          },
+          "recorded": {
+            "size": "5000",
+            "limitTick": 15,
+            "fill": "5000",
+            "vaultBase": "0",
+            "vaultQuote": "22725000",
+            "matchesReference": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "Batch where the creator sells",
+      "batch": "11",
+      "price": "4545",
+      "ladder": {
+        "basePrice": "3645",
+        "tickSize": "45",
+        "numTicks": 41
+      },
+      "settleTx": "0xe92ed91ae1251b6642a239b3260c902fa8d7065970f2ef999a34dc02c9b9e717",
+      "orders": [
+        {
+          "who": "creator",
+          "trader": "0xE0B0Bc9b28693D24c74EB77dc0B70aFB204457Cf",
+          "id": "2",
+          "isBuy": false,
+          "tx": "0x91992543f2f4ed22237bd041cfd706b860b538bc8b4f4ef340133536f27b782b",
+          "handles": [
+            "0x0fb45be4f4412b9b2b5c7ec5e90b1ac406c6d9321aff00000000000000610500",
+            "0x5e26b616ade6e76fa74eae8e2e4c3f831fd065dc780100000000000000610200",
+            "0xd424519288694dcd5cd299f74de5d1dbe79697302dff00000000000000610500",
+            "0x69b7829cb97e9e3c9f3dcb787ac31749fc6e727620ff00000000000000610500"
+          ],
+          "vaultHandles": {
+            "base": "0x9c4f476aec532fe2079336b05df0be44d41fb704f2ff00000000000000610500",
+            "quote": "0xb8883abae6c7ed5159d0779d7b26c2fa4dd68003a7ff00000000000000610500"
+          },
+          "recorded": {
+            "size": "3000",
+            "limitTick": 15,
+            "fill": "3000",
+            "vaultBase": "0",
+            "vaultQuote": "13635000",
+            "matchesReference": true
+          }
+        },
+        {
+          "who": "Bob",
+          "trader": "0xB5fC593d55dEa616962DC4A8F6510F5fFD39609F",
+          "id": "3",
+          "isBuy": true,
+          "tx": "0xac2511be076541237b929858fd880731ae8c13e05b178e229e596090c68cc4b1",
+          "handles": [
+            "0xcf5549c4812337c051bec624435b0f2bbe66f67019ff00000000000000610500",
+            "0xa398a200a1505ddff0b78db26952b7f47e6460e3df0100000000000000610200",
+            "0xa6751def7bb390655fd5e288e3f580c72bf13a3d00ff00000000000000610500",
+            "0x1bb01c1d704cab19155377421f3355fc5920f083a7ff00000000000000610500"
+          ],
+          "vaultHandles": {
+            "base": "0x62abc2b423bd609bd8f966a4f4d40ada2569f5c2c3ff00000000000000610500",
+            "quote": "0x355d2d0d369a112464d63e905cd9de5615ee579f07ff00000000000000610500"
+          },
+          "recorded": {
+            "size": "2000",
+            "limitTick": 25,
+            "fill": "2000",
+            "vaultBase": "7000",
+            "vaultQuote": "28185000",
+            "matchesReference": true
+          }
+        },
+        {
+          "who": "deployer",
+          "trader": "0x9E684d923a3294F977aE454167c64E97daB83aF2",
+          "id": "4",
+          "isBuy": true,
+          "tx": "0x8e9e54ca332c20879a354d65d62fbadb0e83f96a520659ba3af5cfe1dcd0885b",
+          "handles": [
+            "0x8af73861211fefe2eca6e72ad06ed7e99dd48da4b8ff00000000000000610500",
+            "0x322438ac7e507bd19cd26630d2825a4fb138ba9cfd0100000000000000610200",
+            "0x7db8736eb932bb70f7bd3beeaf5c95b39d32609080ff00000000000000610500",
+            "0x2293a541aeff91715aaeec47b16857d5a460ba16fdff00000000000000610500"
+          ],
+          "vaultHandles": {
+            "base": "0xc39a36d57f1bd471eb54bbcf7414f9831e593cb2a4ff00000000000000610500",
+            "quote": "0x4d23c0961ff85905d1d83eeaa0c6f5ec80f0955cb3ff00000000000000610500"
+          },
+          "recorded": {
+            "size": "1500",
+            "limitTick": 25,
+            "fill": "1000",
+            "vaultBase": "1000",
+            "vaultQuote": "10455000",
+            "matchesReference": true
+          }
+        }
+      ]
+    }
+  ],
+  "txs": [
+    {
+      "label": "Batch of ordinary wallets, Bob: place buy (size, limit encrypted)",
+      "hash": "0x7c0d0673f962203aa3e89ce1d5f0ae3e1417f7d1157f0ed9400f2f8c6ce41839",
+      "gasUsed": "991017",
+      "block": "150355264"
+    },
+    {
+      "label": "Batch of ordinary wallets, holder: place sell (size, limit encrypted)",
+      "hash": "0x88f76daee3abc1a1d1d0cbdd804d18f765e9caa984e383bcdf58ddcb9bb57d5c",
+      "gasUsed": "939036",
+      "block": "150355303"
+    },
+    {
+      "label": "Batch of ordinary wallets: settle batch 10",
+      "hash": "0xd86bbea5aa1342613748770c1c078a7e5e3d89cf41ea87f0f5d140197101bf20",
+      "gasUsed": "992007",
+      "block": "150355820"
+    },
+    {
+      "label": "Batch where the creator sells, creator: place sell (size, limit encrypted)",
+      "hash": "0x91992543f2f4ed22237bd041cfd706b860b538bc8b4f4ef340133536f27b782b",
+      "gasUsed": "960089",
+      "block": "150355984"
+    },
+    {
+      "label": "Batch where the creator sells, Bob: place buy (size, limit encrypted)",
+      "hash": "0xac2511be076541237b929858fd880731ae8c13e05b178e229e596090c68cc4b1",
+      "gasUsed": "967376",
+      "block": "150355993"
+    },
+    {
+      "label": "Batch where the creator sells, deployer: place buy (size, limit encrypted)",
+      "hash": "0x8e9e54ca332c20879a354d65d62fbadb0e83f96a520659ba3af5cfe1dcd0885b",
+      "gasUsed": "950360",
+      "block": "150355999"
+    },
+    {
+      "label": "Batch where the creator sells: settle batch 11",
+      "hash": "0xe92ed91ae1251b6642a239b3260c902fa8d7065970f2ef999a34dc02c9b9e717",
+      "gasUsed": "1422686",
+      "block": "150356505"
+    }
+  ],
+  "openedAt": "2026-12-25T13:40:07.715Z",
+  "note": "Everything under \"recorded\" was decrypted by the wallets that own it: nobody else can check it. The rest is public.",
+  "creatorFill": {
+    "handle": "0x69b7829cb97e9e3c9f3dcb787ac31749fc6e727620ff00000000000000610500",
+    "value": "3000",
+    "abiEncoded": "0x0000000000000000000000000000000000000000000000000000000000000bb8",
+    "decryptionProof": "0x071de73160756a48252bb629645596185f3e237328a757dd66590b46e75ca2b9c50a5fe61461c201db29bad9ee4f113f8b23761c546af3033db2a5d5622edde64b1cffb7d44570c4ed77095ac0dc3272c1b65bacfeb03ce3b531940b623b2c5de2df7aa1605413d08275718e4cdebb79c59876377f239b21ac1b15c2a1a9acc1f5a11c7c07d746d782fdf3d6bae3e1404249586ac98274d625ff382a180988d2477e2b087355bd9d18cf1ed4fe7a5b36acab73a14fcad09f082461b098574125f2d9841b97b4e1ce8df8b33ac7577a8255b93f005460137907522bd815eb4a0ee8aa18822e0fac6c3d746820364d5125f703886e39a3ee506c194c37f52d16299f5bdbab1c216a56e4ec863e5ba08584878089ae82f139a46d94f99d9ed04883957b4e9a8c2b81ad5ea57ad0d17a6788b4bf66f0c224d315fd73f4c288b1ad83144e5dc3dd1b5ac16a9fd54138f486997ac5dd422b8a31ecbfc355d1865080be399ca8f86c604ad80e5de6d4a67da1cf39594b1aed20fd84ec317d783f5c74624a11209684cc1bb33cb0c11a0eea3ce9676f2bbd5a96e8df9aca7bfa5090d1247944f14699b57915c0f290e9b2622f115cb9d486b564d1f3438f7a9c3fa4e0659017d3179d099d1c010700000000000000000000000000000000000000000000000000000000000001"
+  },
+  "checks": [
+    {
+      "check": "with no wallet, anyone decrypts the creator's fill: 3000 units",
+      "ok": true
+    },
+    {
+      "check": "Zama's KMS verifier accepts the signatures on that value",
+      "ok": true
+    },
+    {
+      "check": "the creator's size is not public",
+      "ok": true
+    },
+    {
+      "check": "the creator's limit is not public",
+      "ok": true
+    },
+    {
+      "check": "the creator's lock is not public",
+      "ok": true
+    },
+    {
+      "check": "Bob's fill of order 3 is not public",
+      "ok": true
+    },
+    {
+      "check": "the stranger is refused Bob's fill of order 3",
+      "ok": true
+    },
+    {
+      "check": "deployer's fill of order 4 is not public",
+      "ok": true
+    },
+    {
+      "check": "the stranger is refused deployer's fill of order 4",
+      "ok": true
+    },
+    {
+      "check": "Bob's fill of order 0 is not public",
+      "ok": true
+    },
+    {
+      "check": "the stranger is refused Bob's fill of order 0",
+      "ok": true
+    },
+    {
+      "check": "holder's fill of order 1 is not public",
+      "ok": true
+    },
+    {
+      "check": "the stranger is refused holder's fill of order 1",
+      "ok": true
+    },
+    {
+      "check": "the creator is refused Bob's fill",
+      "ok": true
+    },
+    {
+      "check": "the creator is refused deployer's fill",
+      "ok": true
+    },
+    {
+      "check": "the relayer refuses to decrypt a buyer fill publicly",
+      "ok": true
+    },
+    {
+      "check": "every fill and vault balance equals the plain reference matcher",
+      "ok": true
+    }
+  ]
+}
