@@ -75,7 +75,7 @@ function feedTick({ basePrice, tickSize, numTicks }: Ladder, answer: bigint): nu
   return Number((answer - low + step / 2n) / step);
 }
 
-/** The meme market's price: where it comes from, and when it was last recorded. */
+/** The meme market's price: where it comes from, and the age of its older part (see MemePriceFeed.latestRoundData). */
 function MemePrice(props: { v: Venue; batch: BatchView; feed?: Feed; age: number; outside: boolean }) {
   const { v, batch, feed, age, outside } = props;
   const prices = batch.ladder?.prices;
@@ -85,10 +85,10 @@ function MemePrice(props: { v: Venue; batch: BatchView; feed?: Feed; age: number
         In dollars {v.per}. {prices && `The whole ladder: ${v.price(prices[0])} to ${v.price(prices.at(-1)!)}.`}
       </p>
       <p className="small muted">
-        Price now: <b>{feed ? `$${(Number(feed.answer) / 1e8 / 200_000).toFixed(6)}` : 'none'}</b>
-        {feed && `, last updated ${Math.round(age / 60)} min ago`}. It is the average of{' '}
+        Price now: <b>{feed ? `$${(Number(feed.answer) / 1e8 / 200_000).toFixed(6)}` : 'none'}</b>. It is the average of{' '}
         <a href={addressUrl(meme.pool)}>our PancakeSwap V2 testnet pool</a> over at least 30 minutes, times the
         Chainlink BNB/USD testnet price.
+        {feed && ` Those are two readings: the older one, ours or Chainlink's, is ${Math.round(age / 60)} min old.`}
         {prices && feed && outside && ' That is outside this ladder: a batch settles only inside it.'}
       </p>
     </>
