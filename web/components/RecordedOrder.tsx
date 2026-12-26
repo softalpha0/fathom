@@ -111,9 +111,13 @@ const steps: Step[] = [
 
 export function RecordedOrder() {
   const [at, setAt] = useState(0);
+  const [said, setSaid] = useState(''); // Back and Next keep the focus, so a screen reader is told the new step
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const step = steps[at];
   const last = steps.length - 1;
+  const go = (to: number) => {
+    setAt(to);
+    setSaid(`Step ${to + 1} of ${steps.length}: ${steps[to].title}`);
+  };
   const onKey = (e: KeyboardEvent) => {
     const to = { ArrowRight: at === last ? 0 : at + 1, ArrowLeft: at === 0 ? last : at - 1, Home: 0, End: last }[e.key];
     if (to === undefined) return;
@@ -144,7 +148,7 @@ export function RecordedOrder() {
               id={`step-${i}`}
               role="tab"
               aria-selected={i === at}
-              aria-controls="step-panel"
+              aria-controls={`step-panel-${i}`}
               tabIndex={i === at ? 0 : -1}
               onClick={() => setAt(i)}
             >
@@ -152,35 +156,49 @@ export function RecordedOrder() {
             </button>
           ))}
         </div>
-        <div id="step-panel" role="tabpanel" aria-labelledby={`step-${at}`} aria-live="polite">
-          <div className="two">
-            <div className="public">
-              <span className="label">What the public sees</span>
-              <h3>{step.title}</h3>
-              <Facts rows={step.publicSide} />
+        {/* All four are in the page, one on top of the other, so that changing step does not move the page. */}
+        <div className="steps">
+          {steps.map((s, i) => (
+            <div
+              key={s.name}
+              id={`step-panel-${i}`}
+              role="tabpanel"
+              aria-labelledby={`step-${i}`}
+              data-at={i === at ? 'here' : i < at ? 'before' : 'after'}
+            >
+              <div className="two">
+                <div className="public">
+                  <span className="label">What the public sees</span>
+                  <h3>{s.title}</h3>
+                  <Facts rows={s.publicSide} />
+                </div>
+                <div className="owner">
+                  <span className="label">What {s.owner} sees</span>
+                  <h3>{s.ownerTitle}</h3>
+                  <Facts rows={s.ownerSide} />
+                </div>
+              </div>
+              <p className="step-note">{s.note}</p>
+              <p className="small muted">
+                {s.links.map((l, j) => (
+                  <span key={l.href}>
+                    {j > 0 && ' · '}
+                    <a href={l.href}>{l.text}</a>
+                  </span>
+                ))}
+                {s.when && ` · ${utc(s.when)}`}
+              </p>
             </div>
-            <div className="owner">
-              <span className="label">What {step.owner} sees</span>
-              <h3>{step.ownerTitle}</h3>
-              <Facts rows={step.ownerSide} />
-            </div>
-          </div>
-          <p className="step-note">{step.note}</p>
-          <p className="small muted">
-            {step.links.map((l, i) => (
-              <span key={l.href}>
-                {i > 0 && ' · '}
-                <a href={l.href}>{l.text}</a>
-              </span>
-            ))}
-            {step.when && ` · ${utc(step.when)}`}
-          </p>
+          ))}
         </div>
+        <p className="sr" role="status">
+          {said}
+        </p>
         <div className="step-nav">
-          <button className="secondary" disabled={at === 0} onClick={() => setAt(at - 1)}>
+          <button className="secondary" disabled={at === 0} onClick={() => go(at - 1)}>
             Back
           </button>
-          <button disabled={at === last} onClick={() => setAt(at + 1)}>
+          <button disabled={at === last} onClick={() => go(at + 1)}>
             Next step
           </button>
         </div>

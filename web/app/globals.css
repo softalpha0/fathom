@@ -476,6 +476,9 @@ button:disabled {
   background: var(--ink);
   color: var(--paper);
 }
+.win .rows {
+  position: relative;
+}
 .win dl {
   margin: 0;
 }
@@ -493,13 +496,29 @@ button:disabled {
 .win dd {
   margin: 0;
 }
-.win dd > b {
+.win dd b {
   font-size: 25px;
   font-weight: 500;
   letter-spacing: -0.03em;
 }
 .win .blocks {
   height: 30px;
+}
+/* A value and its ciphertext share one place, so the card keeps its size when they change. */
+.sides {
+  display: grid;
+  align-items: center;
+}
+.sides > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.sides > [aria-hidden='true'] {
+  visibility: hidden;
+}
+.sweep,
+.motion-note {
+  display: none;
 }
 .win .foot {
   margin: 0;
@@ -629,6 +648,16 @@ button:disabled {
 }
 .tabs button:focus-visible {
   outline-offset: -4px;
+}
+.steps {
+  display: grid;
+}
+.steps > div {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.steps > div:not([data-at='here']) {
+  visibility: hidden;
 }
 .step-note {
   max-width: 70ch;
@@ -1205,5 +1234,130 @@ p.status.err {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+}
+
+/* Motion, on the home page only. Everything above is the end state, which is what anyone gets who asks for less motion
+   or has no JavaScript. */
+@media (prefers-reduced-motion: no-preference) {
+  .home button,
+  .home .btn {
+    transition: transform 0.1s ease-out;
+  }
+  .home button:active:enabled,
+  .home .btn:active {
+    transform: translateY(1px) scale(0.98);
+  }
+  .steps > div {
+    transition:
+      opacity 0.25s ease-out,
+      transform 0.25s ease-out,
+      visibility 0.25s;
+  }
+  .steps > [data-at='before'] {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  .steps > [data-at='after'] {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+/* The recorded order turns: a line goes down the card's 5 rows, and each value changes as the line passes it.
+   When the page opens: from what the owner sees to what the public sees, 1 s still and then 1.5 s for the line.
+   When the visitor switches: 0.4 s in all. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .win[data-play='open'] {
+    --hold: 1s;
+    --sweep-time: 1.5s;
+  }
+  .win[data-play='switch'] {
+    --hold: 0s;
+    --sweep-time: 0.4s;
+  }
+  .win:not([data-play='none']) .sides > * {
+    animation: turn-in calc(var(--sweep-time) * 0.12) linear
+      calc(var(--hold) + var(--sweep-time) * (var(--row) + 0.19) / 5) both;
+  }
+  .win:not([data-play='none']) .sides > [aria-hidden='true'] {
+    animation-name: turn-out;
+  }
+  .win:not([data-play='none']) .sweep {
+    display: block;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .sweep::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-top: 3px solid var(--accent);
+    animation: sweep var(--sweep-time) linear var(--hold) both;
+  }
+  /* The opening starts on the owner's values, so the owner's button looks pressed until the line starts. */
+  .win[data-play='open'] .switch button {
+    animation: look-pressed 0.2s linear var(--hold) backwards;
+  }
+  .win[data-play='open'] .switch button[aria-pressed='true'] {
+    animation-name: look-unpressed;
+  }
+  .motion-note {
+    display: inline;
+  }
+}
+@media (max-width: 820px) {
+  .win[data-play='open']:not([data-seen]) :is(button, .sides > *) {
+    animation-play-state: paused;
+  }
+  .win[data-play='open']:not([data-seen]) .sweep::before {
+    animation-play-state: paused;
+  }
+}
+@keyframes turn-in {
+  from {
+    clip-path: inset(-6px -6px 100% -6px);
+  }
+  to {
+    clip-path: inset(-6px);
+  }
+}
+@keyframes turn-out {
+  from {
+    visibility: visible;
+    clip-path: inset(-6px);
+  }
+  to {
+    visibility: hidden;
+    clip-path: inset(100% -6px -6px -6px);
+  }
+}
+@keyframes sweep {
+  from {
+    opacity: 0;
+  }
+  1%,
+  99% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+@keyframes look-pressed {
+  from {
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+  }
+}
+@keyframes look-unpressed {
+  from {
+    border-color: var(--field);
+    background: none;
+    color: var(--muted);
   }
 }
