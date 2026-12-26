@@ -187,7 +187,7 @@ Gas is from BSC testnet receipts. HCU is from the local FHE mock: the chain does
 - Hide the side: every order locks both tokens, one of them zero. We [tested the cost](https://github.com/softalpha0/fathom/blob/bb45b43/docs/HIDDEN_SIDE.md) on a local mock: 8 orders fit in one settlement with a safe margin, against 12 today. Depositing only one token would still show the side. Not built.
 - "Dark first, lit fallback": route the unfilled rest to PancakeSwap.
 - Auditor access that expires. Today a grant lasts until the trader revokes it, and revoking stops new values only: an auditor can still decrypt the values they were already allowed to read.
-- More markets.
+- More markets. Markets for major coins can share one vault, so a trader deposits dollars once and uses them in all of them. The vault contract already allows several markets, added before it is locked. Meme token markets keep their own vaults, so a problem in one can't reach funds in another.
 - Mainnet once Zama supports BSC mainnet, and after the work listed in [docs/MAINNET.md](docs/MAINNET.md).
 
 ## Docs
