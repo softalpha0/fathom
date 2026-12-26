@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import attacks from '@/generated/attacks.json';
+import results from '@/generated/results.json';
 import twoTraders from '@/generated/two-traders.json';
 import { Cipher } from '@/components/Cipher';
 import { Facts } from '@/components/Facts';
@@ -20,22 +21,42 @@ const [, sizeHandle, limitHandle] =
   /ciphertext handles \((0x[0-9a-f]+…), (0x[0-9a-f]+…)\)/.exec(fat.checkedOnTestnet.join('\n')) ?? [];
 if (!sizeHandle || !limitHandle) throw new Error("two-traders.json: the testnet order's handles are missing");
 
+// The four numbers under the top section. Each is read from its record, and links to it.
+const { sandwiches, reference } = results;
+const recordUrl = (path: string) => `${REPO_URL}/blob/main/${path}`;
+const numbers = [
+  {
+    value: sandwiches.cases,
+    text: `sandwich attacks we found on PancakeSwap V2 in ${sandwiches.hours} hours`,
+    record: sandwiches.record,
+  },
+  { value: `$${sandwiches.lossUsd}`, text: 'lost by those traders', record: sandwiches.record },
+  { value: `${attacks.held} of ${attacks.of}`, text: 'attacks on Fathom held on testnet', record: attacks.source },
+  {
+    value: `${reference.matched} of ${reference.of}`,
+    text: 'test batches matched our reference exactly (local simulation)',
+    record: reference.record,
+  },
+];
+
 export default function Home() {
   return (
     <main className="home">
       <div className="wrap hero">
         <div>
           <p className="label live">Live on BSC testnet</p>
-          <h1>Trade on BNB Chain without showing your order.</h1>
+          <h1>Trade without showing your hand.</h1>
           <p className="lead">
-            Fathom is a batch market where your order size, your price limit and your balance stay encrypted on chain
-            (Zama FHE). Bots can&apos;t read an order&apos;s size or price limit, so they can&apos;t trade in front of
-            you.
+            Fathom is a private market on BNB Chain. Your order size, price limit and balance stay encrypted, so bots
+            can&apos;t read them and trade ahead of you. Whether you buy or sell is public.
           </p>
           <div className="acts">
-            <Link href="/trade" className="btn arrow">
-              Start trading
-            </Link>
+            <div>
+              <Link href="/trade" className="btn arrow">
+                Try as a guest
+              </Link>
+              <p className="small muted">No wallet needed. Test tokens only.</p>
+            </div>
             <a href="#recorded-order" className="strong">
               See a real order, no wallet needed
             </a>
@@ -45,6 +66,21 @@ export default function Home() {
       </div>
       <div className="wrap" aria-hidden="true">
         <div className="depth" />
+      </div>
+      <div className="wrap numbers">
+        <ul>
+          {numbers.map((n) => (
+            <li key={n.text}>
+              <a href={recordUrl(n.record)}>
+                <b>{n.value}</b> <span>{n.text}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p className="small muted">
+          The first two are from our own scan of BNB Chain mainnet: PancakeSwap V2 only, {utc(sandwiches.fromTime)} to{' '}
+          {utc(sandwiches.toTime)}, blocks {sandwiches.fromBlock} to {sandwiches.toBlock}.
+        </p>
       </div>
 
       <section className="first">
@@ -141,28 +177,23 @@ export default function Home() {
         <div className="wrap">
           <div className="head">
             <span className="label">Try it</span>
-            <h2>Three steps, 90 seconds</h2>
+            <h2>Try it in about 5 minutes</h2>
           </div>
           <ol className="three">
             <li>
-              <h3>Connect</h3>
-              <p>Use a wallet on BSC testnet and get a little free tBNB for gas (link on the Trade page).</p>
+              <h3>Start</h3>
+              <p>Press Try as a guest. Your browser makes a test wallet, and we send it a little gas.</p>
             </li>
             <li>
-              <h3>Get test tokens and deposit</h3>
-              <p>
-                One button mints free test tokens and puts them in your encrypted balance, one token at a time. A buy
-                needs cUSDCMock; a sell needs cWBNBMock.
-              </p>
+              <h3>Get test tokens</h3>
+              <p>One button puts free test tokens into your encrypted balance.</p>
             </li>
             <li>
               <h3>Place an order</h3>
-              <p>
-                Pick buy or sell, a size and a price. Your browser encrypts them before they leave. Then compare what
-                the public sees with what you see.
-              </p>
+              <p>Pick a size and a price. When the batch closes, decrypt your result.</p>
             </li>
           </ol>
+          <p>Prefer your own wallet? MetaMask works too.</p>
           <Link href="/trade" className="btn arrow">
             Start trading
           </Link>

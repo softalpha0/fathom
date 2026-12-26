@@ -1,7 +1,7 @@
 // The share image (Open Graph and X), drawn once at build time.
 import { ImageResponse } from 'next/og';
 
-export const alt = 'Fathom: trade on BNB Chain without showing your order. Bots see ciphertext, you see your order.';
+export const alt = 'Fathom: trade without showing your hand. Bots see ciphertext, you see your order.';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -46,7 +46,7 @@ export default function Image() {
         Fathom
       </div>
       <div style={{ display: 'flex', fontSize: 74, lineHeight: 1.08, letterSpacing: -3 }}>
-        Trade on BNB Chain without showing your order.
+        Trade without showing your hand.
       </div>
       <div style={{ display: 'flex', border: `2px solid ${line}` }}>
         <div style={{ ...card, borderRight: `2px solid ${line}` }}>
