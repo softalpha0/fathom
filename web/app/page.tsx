@@ -58,7 +58,7 @@ export default function Home() {
               <p className="small muted">No wallet needed. Test tokens only.</p>
             </div>
             <a href="#recorded-order" className="strong">
-              See a real order, no wallet needed
+              See a real order
             </a>
           </div>
         </div>
@@ -195,7 +195,7 @@ export default function Home() {
           </ol>
           <p>Prefer your own wallet? MetaMask works too.</p>
           <Link href="/trade" className="btn arrow">
-            Start trading
+            Try as a guest
           </Link>
         </div>
       </section>
