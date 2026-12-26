@@ -1,121 +1,47 @@
 'use client';
 
 // Balances, "get test tokens and deposit", and withdraw.
-import type { Hex } from 'viem';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 
-import { type Asset, erc20Abi, publicClient, vaultAbi, wrapperAbi } from '@/lib/config';
-import { DECRYPTING, decryptHandles, encryptValues } from '@/lib/fhe';
+import { type Asset, vaultAbi } from '@/lib/config';
+import { encryptValues } from '@/lib/fhe';
 import { useVenue } from '@/lib/venue';
 import { useWallet } from '@/lib/wallet';
 
 import { Cipher } from './Cipher';
 import { Status } from './Status';
 import { useAction } from './useAction';
+import { type Arrival, ASSETS, type Balances } from './useBalances';
+import { useDeposit } from './useDeposit';
 
-const ASSETS: Asset[] = ['base', 'quote'];
-
-export function Funds({ refreshKey, onChange }: { refreshKey: number; onChange: () => void }) {
+export function Funds({ balances, onChange }: { balances: Balances; onChange: () => void }) {
   const { account, guest, write, sdk } = useWallet();
   const { vault: VAULT, tokens: TOKENS, defaults, amount: show, parse } = useVenue();
-  const [handles, setHandles] = useState<Record<Asset, Hex> | null>(null);
-  const [clear, setClear] = useState<Partial<Record<Asset, bigint>>>({});
+  const { handles, clear } = balances;
+  const deposit = useDeposit(balances);
   const [asset, setAsset] = useState<Asset>(defaults.depositAsset);
   const [amount, setAmount] = useState(defaults.deposit[defaults.depositAsset]);
   const [mode, setMode] = useState<'deposit' | 'withdraw'>('deposit');
   const act = useAction();
   const reveal = useAction();
 
-  const load = useCallback(async () => {
-    if (!account) return;
-    const [b, q] = (await publicClient.multicall({
-      contracts: ASSETS.map((a) => ({
-        address: VAULT,
-        abi: vaultAbi,
-        functionName: 'balanceOf',
-        args: [account, TOKENS[a].wrapper],
-      })),
-      allowFailure: false,
-    })) as Hex[];
-    setHandles((old) => {
-      // A new handle means a new value: forget the old cleartext.
-      if (old && (old.base !== b || old.quote !== q)) setClear({});
-      return { base: b, quote: q };
-    });
-    return { base: b, quote: q };
-  }, [account, VAULT, TOKENS]);
-
-  // Settlement changes the balance without a click here, so look again now and then.
-  useEffect(() => {
-    const look = () => void load().catch(() => undefined); // the next look tries again
-    look();
-    const poll = setInterval(look, 15_000);
-    return () => clearInterval(poll);
-  }, [load, refreshKey]);
-
   if (!account) return null;
 
-  const decrypt = () =>
-    reveal.run(async (step) => {
-      step(DECRYPTING);
-      const now = await load(); // the balance may have changed since the last look
-      if (!now) return;
-      const out = await decryptHandles(
-        await sdk(),
-        'balance',
-        ASSETS.map((a) => ({ handle: now[a], contract: VAULT })),
-      );
-      setClear({ base: out.get(now.base), quote: out.get(now.quote) });
-      return 'Decrypted in your browser.';
-    });
+  const decrypt = () => reveal.run(balances.decrypt);
 
-  const submit = () =>
-    act.run(async (step, tx) => {
+  const submit = async () => {
+    // The first deposit of a token is what an order was waiting for: the order form then comes into view.
+    const first = ['never', 'short'].includes(balances.funding(asset, 1n));
+    let arrival: Arrival | undefined;
+    const done = await act.run(async (step, tx) => {
       const t = TOKENS[asset];
+      if (mode === 'deposit') {
+        arrival = await deposit(asset, amount, step, tx);
+        onChange();
+        return `${arrival.text} The amount went on chain encrypted.`;
+      }
       const value = parse(asset, amount);
       if (value === 0n) throw new Error('Enter an amount above 0.');
-      if (mode === 'deposit') {
-        const underlying = value * t.rate;
-        if (t.mintable) {
-          step(`1/5 Minting ${amount} ${t.underlyingSymbol} test tokens (free)…`);
-          tx('mint', await write(t.underlying, erc20Abi, 'mint', [account, underlying]));
-        } else {
-          step(`1/5 Checking the ${t.symbol} in your wallet…`);
-          const held = (await publicClient.readContract({
-            address: t.underlying,
-            abi: erc20Abi,
-            functionName: 'balanceOf',
-            args: [account],
-          })) as bigint;
-          if (held < underlying)
-            throw new Error(
-              `Your wallet holds ${show(asset, held / t.rate)} ${t.symbol}. To get some, buy it here first: what you buy goes into your encrypted balance, and you can sell it from there.`,
-            );
-        }
-        step('2/5 Approving the wrapper…');
-        tx('approve', await write(t.underlying, erc20Abi, 'approve', [t.wrapper, underlying]));
-        step(`3/5 Wrapping into ${t.symbol} (the encrypted token)…`);
-        tx('wrap', await write(t.wrapper, wrapperAbi, 'wrap', [account, underlying]));
-        const isOp = (await publicClient.readContract({
-          address: t.wrapper,
-          abi: wrapperAbi,
-          functionName: 'isOperator',
-          args: [account, VAULT],
-        })) as boolean;
-        if (!isOp) {
-          step('4/5 Letting the vault move your wrapped tokens for 24 hours…');
-          const until = Math.floor(Date.now() / 1000) + 24 * 3600;
-          tx('setOperator', await write(t.wrapper, wrapperAbi, 'setOperator', [VAULT, until]));
-        }
-        step('5/5 Encrypting the amount in your browser…');
-        const { handles: h, inputProof } = await encryptValues(await sdk(), VAULT, account, [
-          { value, type: 'euint64' },
-        ]);
-        step('5/5 Depositing…');
-        tx('deposit', await write(VAULT, vaultAbi, 'deposit', [t.wrapper, h[0], inputProof]));
-        onChange();
-        return `Deposited ${amount} ${t.symbol}. The amount went on chain encrypted.`;
-      }
       step('Encrypting the amount in your browser…');
       const { handles: h, inputProof } = await encryptValues(await sdk(), VAULT, account, [{ value, type: 'euint64' }]);
       step('Withdrawing…');
@@ -123,6 +49,8 @@ export function Funds({ refreshKey, onChange }: { refreshKey: number; onChange: 
       onChange();
       return `Withdrawal sent to your wallet as ${t.symbol}. If you asked for more than your balance, the vault sends your whole balance instead of failing: a failure would tell everyone your balance was smaller.`;
     });
+    if (done && first && arrival) balances.setArrival(arrival);
+  };
 
   return (
     <section id="balance">
@@ -151,7 +79,7 @@ export function Funds({ refreshKey, onChange }: { refreshKey: number; onChange: 
                   <Cipher handle={handles[a]} />
                 )}
               </td>
-              <td>{clear[a] !== undefined ? <b>{show(a, clear[a])}</b> : <span className="muted">hidden</span>}</td>
+              <td>{clear(a) !== undefined ? <b>{show(a, clear(a)!)}</b> : <span className="muted">hidden</span>}</td>
             </tr>
           ))}
         </tbody>

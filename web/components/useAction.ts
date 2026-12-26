@@ -13,9 +13,12 @@ export interface ActionState {
   txs: { label: string; hash: string }[];
 }
 
+/** Nothing to report. */
+export const NONE: ActionState = { busy: false, status: '', error: '', notReady: false, txs: [] };
+
 /** Runs one user action at a time, with a status line, the transactions it sent and a readable error. */
 export function useAction() {
-  const [state, setState] = useState<ActionState>({ busy: false, status: '', error: '', notReady: false, txs: [] });
+  const [state, setState] = useState<ActionState>(NONE);
   const run = useCallback(
     async (
       f: (step: (s: string) => void, tx: (label: string, hash: string) => void) => Promise<string | void>,

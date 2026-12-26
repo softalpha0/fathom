@@ -2,38 +2,31 @@
 
 // The Four.meme market: the Trade page's components on another market (lib/venue.ts), plus its two warnings and what
 // is public about the creator's wallet.
-import { useEffect, useState } from 'react';
-import { formatEther } from 'viem';
+import { useState } from 'react';
 
 import { BatchPanel, useBatch } from '@/components/Batch';
 import { ConnectStep } from '@/components/ConnectStep';
 import { Funds } from '@/components/Funds';
+import { Gas } from '@/components/Gas';
 import { AboutToken, WhoSeesWhat } from '@/components/MemeFacts';
 import { PauseNotice, ServiceStatus, ServiceTag, useService } from '@/components/MemeNotices';
 import { MyOrders } from '@/components/MyOrders';
 import { type Again, OrderForm } from '@/components/OrderForm';
-import { chain, FAUCET_URL, publicClient } from '@/lib/config';
+import { useBalances } from '@/components/useBalances';
+import { chain } from '@/lib/config';
 import { MEME, VenueContext } from '@/lib/venue';
-import { GUEST_LOW_GAS } from '@/lib/guest';
 import { useWallet } from '@/lib/wallet';
 
-const LOW_GAS = 5_000_000_000_000_000n; // 0.005 tBNB, as on the Trade page
-
 export default function Meme() {
-  const { account, chainId, guest } = useWallet();
-  const lowGas = guest ? GUEST_LOW_GAS : LOW_GAS;
+  const { account, chainId } = useWallet();
   const [refreshKey, setRefreshKey] = useState(0);
   const refresh = () => setRefreshKey((k) => k + 1);
   const state = useBatch(refreshKey, MEME);
   const { batch, left, pause } = state;
   const service = useService();
-  const [tbnb, setTbnb] = useState<bigint>();
+  const balances = useBalances(refreshKey, MEME);
   const [placed, setPlaced] = useState<{ by: string; id: bigint }>();
   const [again, setAgain] = useState<{ by: string; order: Again }>();
-
-  useEffect(() => {
-    if (account) void publicClient.getBalance({ address: account }).then(setTbnb);
-  }, [account, refreshKey]);
 
   const ready = account && chainId === chain.id;
   return (
@@ -56,20 +49,15 @@ export default function Meme() {
           </div>
         </div>
 
-        {ready && tbnb !== undefined && tbnb < lowGas && (
-          <p className="gas low" role="status">
-            <span className="label">Gas</span>
-            <span>
-              <b>Low gas:</b> you have {Number(formatEther(tbnb)).toFixed(4)} tBNB. That may not be enough: get free
-              tBNB from the <a href={FAUCET_URL}>BNB Chain testnet faucet</a>, then reload.
-            </span>
-          </p>
-        )}
+        {ready && <Gas refreshKey={refreshKey} onlyLow />}
 
         {ready ? (
           <div className="desk">
             <div className="d-form">
               <OrderForm
+                key={account}
+                balances={balances}
+                onChange={refresh}
                 batch={batch}
                 left={left}
                 pause={pause}
@@ -88,10 +76,11 @@ export default function Meme() {
                 refreshKey={refreshKey}
                 placed={placed?.by === account ? placed.id : undefined}
                 openBatch={batch?.id}
+                left={left}
                 onAgain={(order) => setAgain({ by: account, order })}
                 onChange={refresh}
               />
-              <Funds refreshKey={refreshKey} onChange={refresh} />
+              <Funds balances={balances} onChange={refresh} />
             </div>
             <div className="d-batch">
               <BatchPanel state={state} onChange={refresh} />

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { clock, LATE_UNDER, LOOKS_EVERY, NEEDS_LEFT, ORDER_SECONDS, stepOf } from '../../web/lib/late.ts';
+import { fundingOf, locks, paysWith, zeroSize } from '../../web/lib/funding.ts';
+import { clock, LATE_UNDER, LOOKS_EVERY, NEEDS_LEFT, ORDER_SECONDS, orderStage, stepOf } from '../../web/lib/late.ts';
 import {
   MEME_DEFAULTS,
   MIN_UNITS,
@@ -143,5 +144,60 @@ void describe('an order too late for its batch, on /trade and /meme', () => {
     assert.equal(stepOf([466n, 468n], 464n), undefined);
     assert.equal(stepOf([466n], undefined), undefined);
     assert.equal(stepOf(undefined, 464n), undefined);
+  });
+});
+
+void describe('an order from a wallet with nothing to trade, on /trade and /meme', () => {
+  const NONE = `0x${'0'.repeat(64)}`;
+  const SOME = `0x${'0'.repeat(62)}61`;
+
+  void it('is stopped only when the balance is certainly empty: never used, or decrypted', () => {
+    assert.equal(fundingOf({ least: 1n }), 'checking');
+    assert.equal(fundingOf({ handle: NONE, least: 1n }), 'never');
+    assert.equal(fundingOf({ handle: SOME, clear: 0n, least: 1n }), 'short');
+    assert.equal(fundingOf({ handle: SOME, clear: 471_999n, least: 472_000n }), 'short');
+    assert.equal(fundingOf({ handle: SOME, clear: 472_000n, least: 472_000n }), 'enough');
+  });
+
+  void it('does not claim to know a balance that was used before and is not decrypted', () => {
+    assert.equal(fundingOf({ handle: SOME, least: 1n }), 'unknown');
+  });
+
+  void it('is not stopped after a deposit, even if the RPC node is a block behind', () => {
+    assert.equal(fundingOf({ handle: NONE, deposited: true, least: 1n }), 'unknown');
+  });
+
+  void it('asks for the token that the side pays with, as the contracts lock it', () => {
+    assert.equal(paysWith(true), 'quote');
+    assert.equal(paysWith(false), 'base');
+    assert.equal(locks(true, 1000n, 472n), 472_000n);
+    assert.equal(locks(false, 1000n, 472n), 1000n);
+    for (const f of ['FathomMarket', 'meme/FathomMemeMarket']) {
+      const code = readFileSync(`contracts/${f}.sol`, 'utf8');
+      assert.match(code, /vault\.lock\(msg\.sender, quote, /);
+      assert.match(code, /vault\.lock\(msg\.sender, base, /);
+    }
+  });
+
+  void it('says why a decrypted order has size 0', () => {
+    assert.equal(zeroSize({ size: 0n, locked: 0n }), 'empty');
+    assert.equal(zeroSize({ size: 0n, locked: 300_000n }), 'small');
+    assert.equal(zeroSize({ size: 1000n, locked: 472_000n }), undefined);
+  });
+});
+
+void describe('waiting for a result, under My orders', () => {
+  const order = { batchId: 7n, open: 7n, cancelled: false, settled: false, seen: false };
+
+  void it('counts down while the batch is open, then says it has closed, then that the result is ready', () => {
+    assert.equal(orderStage(order), 'counting');
+    assert.equal(orderStage({ ...order, open: 8n }), 'settling');
+    assert.equal(orderStage({ ...order, open: 8n, settled: true }), 'ready');
+  });
+
+  void it('says nothing once the owner has seen the result, or if there will be none', () => {
+    assert.equal(orderStage({ ...order, open: 8n, settled: true, seen: true }), undefined);
+    assert.equal(orderStage({ ...order, cancelled: true }), undefined);
+    assert.equal(orderStage({ ...order, open: undefined }), undefined);
   });
 });

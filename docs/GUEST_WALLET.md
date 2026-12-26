@@ -61,6 +61,34 @@ On 25 Dec 2026, 20:13 to 20:21 UTC, a new guest used the page on our PC at phone
 - **The second one did.** Order 62 filled in batch 984. The guest decrypted it on the page: 0.1 cWBNBMock at $464 = 46.4 cUSDCMock. Only that wallet can read this, so it is recorded by us.
 - Seven transactions cost the guest 0.000314279 tBNB.
 
+## The real phone test
+
+On 26 Dec 2026 the owner opened the live site on an iPhone, as a new guest: [0xcB8E…f06f](https://testnet.bscscan.com/address/0xcB8ED13C03B8f310a912C14Bd82FCadd8894f06f). Times are UTC, from the chain.
+
+- **The first try traded nothing.** [Order 67](https://testnet.bscscan.com/tx/0xe27fb655f7025e3e43fcc4b1b4208e7a02f6e6d8633db2e8697397757b325059) (batch 1162) was placed at 11:07:12 without a deposit. Its size became 0, the bot answered it, the batch settled at $466, and the page said "Done".
+- **The second try worked.** A [deposit](https://testnet.bscscan.com/tx/0xea79ecdb1d3f7fd1d1c47899e6eaa9e435572320ad11c73c25f389973e492b7e) was confirmed at 11:17:06, and [order 69](https://testnet.bscscan.com/tx/0x884e1001358c0b5b8170beacaa481cdb32d4a09552bea645b3bf8362b01f9492) (batch 1164) at 11:18:07. The batch [settled](https://testnet.bscscan.com/tx/0x48631a4c9c87ec444cfe2af8afa129e4a8be983a358997a469c77444b3247e0c) at 11:20:53. The order filled and decrypted on the phone: 0.1 cWBNBMock at $466 = 46.6 cUSDCMock.
+- It took about 4 minutes from deposit to result.
+
+Only that wallet can read the two orders, so their sizes are recorded by us. The test was on the version before the changes below.
+
+## No order without a deposit
+
+The page now has two steps for a wallet that never held the token an order needs: **1. Get test tokens**, then **2. Place your order**. It sends no order before the first. We tested this the same day on our PC at phone size, with another new guest and the live contracts and bot:
+
+| What we did on /trade                                       | Result, decrypted by that wallet and recorded by us    |
+| ----------------------------------------------------------- | ------------------------------------------------------ |
+| New guest, no deposit, buy and sell                         | No order could be sent; each asked for the right token |
+| Deposit cWBNBMock, then sell (order 71)                     | Filled: 0.1 cWBNBMock at $466 = 46.6 cUSDCMock         |
+| Deposit cUSDCMock, then buy (order 73)                      | Filled: 0.1 cWBNBMock at $466 = 46.6 cUSDCMock         |
+| Withdraw everything, then buy without decrypting (order 75) | Size 0; the page said that the balance was empty       |
+| Deposit again, then buy, as a browser wallet (order 77)     | Filled: 0.1 cWBNBMock at $466 = 46.6 cUSDCMock         |
+
+The browser wallet was a stand-in for MetaMask on our PC. On /meme we tested the two steps and the deposit; the wallet ran out of tBNB before the order.
+
+While an order waits, **My orders** counts down to the end of its batch beside it. When the batch settles, it says **Your result is ready**, with the **Decrypt** button. With order 79 that took 6 seconds after the batch closed, and the button showed the fill: 46.6 cUSDCMock.
+
+**What the page can't know.** A balance that was used before can be zero and still be encrypted. The page says so and offers **Decrypt my balance**; until then it lets the order through, as with order 75.
+
 ## Setup
 
 Done by the owner. Nobody else needs the key or the secret.

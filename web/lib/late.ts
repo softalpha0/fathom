@@ -19,3 +19,22 @@ export function stepOf(prices: readonly bigint[] | undefined, price: bigint | un
   const i = price === undefined ? -1 : (prices?.indexOf(price) ?? -1);
   return i < 0 ? undefined : i;
 }
+
+/**
+ * Where an order is: counting (its batch still takes orders), settling (closed, not settled), ready (settled, and its
+ * owner has not decrypted the fill), or undefined: nothing to wait for.
+ */
+export function orderStage(o: {
+  batchId: bigint;
+  /** The batch taking orders now. */
+  open?: bigint;
+  cancelled: boolean;
+  settled: boolean;
+  /** The owner has decrypted the fill on this page. */
+  seen: boolean;
+}): 'counting' | 'settling' | 'ready' | undefined {
+  if (o.cancelled) return undefined;
+  if (o.settled) return o.seen ? undefined : 'ready';
+  if (o.open === undefined) return undefined;
+  return o.batchId < o.open ? 'settling' : 'counting';
+}
