@@ -260,6 +260,10 @@ button.link {
 button.link:hover:enabled {
   background: var(--panel);
 }
+.small > button.link {
+  display: flex;
+  padding: 0;
+}
 .stack.wait {
   gap: 0;
 }
@@ -273,7 +277,15 @@ button.again {
   margin-top: 12px;
 }
 .d-form section:focus {
-  outline: none; /* focused by "Try again", for screen readers */
+  outline: none; /* focused by "Try again" and after a deposit, for screen readers */
+}
+/* The deposit that a first order needs, above the order form. */
+.desk .d-form .step {
+  background: var(--accent-soft);
+}
+.desk .d-form .step > h2,
+.desk .d-form .step + section > h2 {
+  margin-top: 0;
 }
 button:disabled {
   opacity: 0.45;
@@ -829,6 +841,7 @@ input.mono {
 .btn.wide {
   width: 100%;
   justify-content: space-between;
+  text-align: left;
 }
 .stack {
   display: grid;
@@ -936,6 +949,34 @@ p.status.err {
 }
 .status.ok b {
   color: var(--good);
+}
+/* My orders: how long until the result, beside the order it is about. */
+.countdown {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--ink);
+  background: var(--accent-soft);
+  font-size: 14px;
+}
+.countdown p {
+  margin: 0;
+}
+.countdown b {
+  display: block;
+}
+.countdown .time {
+  font-size: 32px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.status.ready button {
+  margin-top: 8px;
 }
 /* The meme market: what is public, and what the token is */
 .meme-facts {

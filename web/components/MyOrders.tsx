@@ -2,10 +2,12 @@
 
 // My orders, and for the selected one the split view: what the public sees (left) next to what you see (right).
 import type { Hex } from 'viem';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { addressUrl, short } from '@/lib/config';
 import { DECRYPTING, decryptHandles } from '@/lib/fhe';
+import { paysWith, zeroSize } from '@/lib/funding';
+import { clock, orderStage } from '@/lib/late';
 import { type OrderView, readOrder, readOrdersOf } from '@/lib/market';
 import { useVenue, type Venue } from '@/lib/venue';
 import { useWallet } from '@/lib/wallet';
@@ -14,7 +16,7 @@ import { Cipher } from './Cipher';
 import { Facts } from './Facts';
 import type { Again } from './OrderForm';
 import { Status } from './Status';
-import { useAction } from './useAction';
+import { NONE, useAction } from './useAction';
 
 interface Clear {
   size: bigint;
@@ -62,10 +64,38 @@ function OtherSide({ o, closed, onAgain }: { o: OrderView; closed: boolean; onAg
   );
 }
 
+/** The order had nothing to trade. Only its owner can see that, after decrypting. */
+function NothingTraded({
+  o,
+  why,
+  symbol,
+  onDeposit,
+}: {
+  o: OrderView;
+  why: 'empty' | 'small';
+  symbol: string;
+  onDeposit: () => void;
+}) {
+  const over = o.cancelled || o.batch.settled;
+  return (
+    <div className="status plain" role="status">
+      <b>{over ? 'Nothing was traded.' : 'This order has nothing to trade.'}</b>{' '}
+      {why === 'empty'
+        ? `Your ${symbol} balance was empty when you placed it, so its size became 0.`
+        : `Your ${symbol} balance was too small for the smallest order when you placed it, so its size became 0.`}{' '}
+      Deposit first, then place a new order.
+      <button className="again" onClick={onDeposit}>
+        Deposit {symbol}
+      </button>
+    </div>
+  );
+}
+
 export function MyOrders({
   refreshKey,
   placed,
   openBatch,
+  left,
   onAgain,
   onChange,
 }: {
@@ -74,6 +104,8 @@ export function MyOrders({
   placed?: bigint;
   /** The batch taking orders now: an earlier one has closed. */
   openBatch?: bigint;
+  /** Seconds until that batch closes. */
+  left: bigint;
   /** Fill in the order form with this unfilled order. */
   onAgain: (order: Again) => void;
   onChange: () => void;
@@ -86,6 +118,8 @@ export function MyOrders({
   const [selected, setSelected] = useState<bigint>();
   const [clear, setClear] = useState<Record<string, Clear>>({});
   const reveal = useAction();
+  const owner = useRef<HTMLDivElement>(null);
+  const [revealing, setRevealing] = useState<bigint>(); // the order that `reveal` is about
   const act = useAction();
 
   const load = useCallback(async () => {
@@ -111,22 +145,38 @@ export function MyOrders({
   // While the selected order waits, keep its batch up to date: someone may join the other side, or settle it.
   const o = orders?.find((x) => x.id === selected);
   const waiting = o && !o.cancelled && !o.batch.settled ? o.id : undefined;
+  const closed = !!o && openBatch !== undefined && o.batchId < openBatch;
   useEffect(() => {
     if (waiting === undefined) return;
-    const poll = setInterval(() => {
-      void readOrder(waiting, v)
-        .then((fresh) => setOrders((list) => list?.map((x) => (x.id === fresh.id ? fresh : x))))
-        .catch(() => undefined); // the next poll tries again
-    }, 15_000);
+    const poll = setInterval(
+      () => {
+        void readOrder(waiting, v)
+          .then((fresh) => setOrders((list) => list?.map((x) => (x.id === fresh.id ? fresh : x))))
+          .catch(() => undefined); // the next poll tries again
+      },
+      closed ? 5_000 : 15_000,
+    ); // once its batch has closed, the result can come any moment
     return () => clearInterval(poll);
-  }, [waiting, v]);
+  }, [waiting, closed, v]);
 
   if (!account) return null;
   const isCreator = account.toLowerCase() === v.creator?.toLowerCase();
   const c = o && clear[o.id.toString()];
+  const nothing = c && zeroSize(c);
+  // With nobody on the other side the result is public: OtherSide says it.
+  const stage =
+    o &&
+    orderStage({
+      batchId: o.batchId,
+      open: openBatch,
+      cancelled: o.cancelled,
+      settled: o.batch.settled,
+      seen: c?.fill !== undefined || o.batch.others === 0,
+    });
 
-  const decrypt = (order: OrderView) =>
-    reveal.run(async (step) => {
+  const decrypt = (order: OrderView) => {
+    setRevealing(order.id);
+    return reveal.run(async (step) => {
       step(DECRYPTING);
       // Re-read the handles: settlement writes the fill and may change the lock.
       const fresh = await readOrder(order.id, v);
@@ -148,10 +198,12 @@ export function MyOrders({
           fill: settled ? out.get(h.fill) : undefined,
         },
       }));
+      if (out.get(h.size) === 0n) return 'Decrypted in your browser. The size of this order is 0.';
       return isCreator && settled
         ? 'Decrypted in your browser. Anyone else can decrypt the fill too: this wallet created the token.'
         : 'Decrypted in your browser. Nobody else saw these values.';
     });
+  };
 
   const cancel = (order: OrderView) =>
     act.run(async (step, tx) => {
@@ -191,18 +243,57 @@ export function MyOrders({
               </option>
             ))}
           </select>
-          <OtherSide
-            o={o}
-            closed={openBatch !== undefined && o.batchId < openBatch}
-            onAgain={() =>
-              onAgain({
-                id: o.id,
-                isBuy: o.isBuy,
-                size: c && c.size > 0n ? amount('base', c.size) : undefined,
-                limit: c && o.ladder?.prices[Number(c.limit)],
-              })
-            }
-          />
+          {(stage === 'counting' || stage === 'settling') && (
+            <div className="countdown">
+              <p>
+                {stage === 'counting' ? (
+                  <>
+                    <b>Batch {o.batchId.toString()} closes in</b> Your result comes when it settles.
+                  </>
+                ) : (
+                  <>
+                    <b>Batch {o.batchId.toString()} has closed</b> Your result comes when it settles. Anyone can press
+                    &quot;Settle batch {o.batchId.toString()}&quot;.
+                  </>
+                )}
+              </p>
+              {stage === 'counting' && <span className="time">{clock(left)}</span>}
+            </div>
+          )}
+          <div role="status">
+            {stage === 'ready' && (
+              <div className="status ok ready">
+                <b>Your result is ready</b>
+                <span>
+                  Batch {o.batchId.toString()} settled at {v.price(o.batch.price)}
+                  {v.creator && ` ${v.per}`}. Decrypt your order to see what was filled.
+                </span>
+                <button
+                  onClick={() => {
+                    owner.current?.scrollIntoView({ block: 'start' });
+                    void decrypt(o);
+                  }}
+                  disabled={reveal.busy}
+                >
+                  {reveal.busy ? 'Decrypting…' : 'Decrypt'}
+                </button>
+              </div>
+            )}
+          </div>
+          {!nothing && (
+            <OtherSide
+              o={o}
+              closed={closed}
+              onAgain={() =>
+                onAgain({
+                  id: o.id,
+                  isBuy: o.isBuy,
+                  size: c && amount('base', c.size),
+                  limit: c && o.ladder?.prices[Number(c.limit)],
+                })
+              }
+            />
+          )}
           <div className="two compact">
             <div className="public">
               <h4 className="label">What the public sees</h4>
@@ -243,16 +334,13 @@ export function MyOrders({
                 </p>
               </details>
             </div>
-            <div className="owner">
+            <div className="owner" ref={owner}>
               <h4 className="label">What you see</h4>
               {c ? (
                 <Facts
                   rows={[
                     ['Side', o.isBuy ? 'buy' : 'sell'],
-                    [
-                      'Size',
-                      `${amount('base', c.size)} ${TOKENS.base.symbol}${c.size === 0n ? ' (0: below the minimum or not covered by your balance)' : ''}`,
-                    ],
+                    ['Size', `${amount('base', c.size)} ${TOKENS.base.symbol}`],
                     ['Limit', `${o.isBuy ? 'pay at most' : 'sell for at least'} ${limitPrice(o, c.limit)}`],
                     [
                       'Locked',
@@ -284,6 +372,16 @@ export function MyOrders({
                   balance.
                 </p>
               )}
+              {nothing && (
+                <NothingTraded
+                  o={o}
+                  why={nothing}
+                  symbol={TOKENS[paysWith(o.isBuy)].symbol}
+                  onDeposit={() =>
+                    onAgain({ id: o.id, isBuy: o.isBuy, empty: true, limit: o.ladder?.prices[Number(c.limit)] })
+                  }
+                />
+              )}
               <div className="stack">
                 <button onClick={() => decrypt(o)} disabled={reveal.busy}>
                   {reveal.busy ? 'Decrypting…' : 'Decrypt'}
@@ -294,7 +392,7 @@ export function MyOrders({
                   </button>
                 )}
               </div>
-              <Status s={reveal} />
+              <Status s={revealing === o.id ? reveal : NONE} />
               <Status s={act} />
             </div>
           </div>

@@ -1,37 +1,29 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { formatEther } from 'viem';
+import { useState } from 'react';
 
 import { BatchPanel, useBatch } from '@/components/Batch';
 import { BotStatus, BotTag, useBot } from '@/components/BotStatus';
 import { ConnectStep } from '@/components/ConnectStep';
 import { Funds } from '@/components/Funds';
+import { Gas } from '@/components/Gas';
 import { MyOrders } from '@/components/MyOrders';
 import { type Again, OrderForm } from '@/components/OrderForm';
-import { chain, FAUCET_URL, publicClient } from '@/lib/config';
-import { GUEST_LOW_GAS } from '@/lib/guest';
+import { useBalances } from '@/components/useBalances';
+import { chain } from '@/lib/config';
 import { useWallet } from '@/lib/wallet';
 
-const LOW_GAS = 5_000_000_000_000_000n; // 0.005 tBNB
-
 export default function Trade() {
-  const { account, chainId, guest } = useWallet();
-  const lowGas = guest ? GUEST_LOW_GAS : LOW_GAS;
+  const { account, chainId } = useWallet();
   const [refreshKey, setRefreshKey] = useState(0);
   const refresh = () => setRefreshKey((k) => k + 1);
   const batch = useBatch(refreshKey);
   const bot = useBot();
-  const [tbnb, setTbnb] = useState<bigint>();
+  const balances = useBalances(refreshKey);
   const [placed, setPlaced] = useState<{ by: string; id: bigint }>();
   const [again, setAgain] = useState<{ by: string; order: Again }>();
 
-  useEffect(() => {
-    if (account) void publicClient.getBalance({ address: account }).then(setTbnb);
-  }, [account, refreshKey]);
-
   const ready = account && chainId === chain.id;
-  const gas = tbnb !== undefined && `${Number(formatEther(tbnb)).toFixed(4)} tBNB`;
   return (
     <main className="wrap">
       <div className="title">
@@ -46,30 +38,16 @@ export default function Trade() {
         </div>
       </div>
 
-      {ready && tbnb !== undefined && (
-        <p className={tbnb < lowGas ? 'gas low' : 'gas'} role="status">
-          <span className="label">Gas</span>
-          <span>
-            {tbnb < lowGas ? (
-              <>
-                <b>Low gas:</b> you have {gas}. That may not be enough: get free tBNB from the{' '}
-                <a href={FAUCET_URL}>BNB Chain testnet faucet</a>, then reload.
-              </>
-            ) : (
-              <>
-                You have <b>{gas}</b> for gas.{' '}
-                {guest ? 'Enough for a deposit and an order.' : 'Enough for a deposit, an order and a settle.'}
-              </>
-            )}
-          </span>
-        </p>
-      )}
+      {ready && <Gas refreshKey={refreshKey} />}
 
       {/* In the order a phone shows them. On a wide screen the batch is on the left and the order form on the right. */}
       {ready ? (
         <div className="desk">
           <div className="d-form">
             <OrderForm
+              key={account}
+              balances={balances}
+              onChange={refresh}
               batch={batch.batch}
               left={batch.left}
               again={again?.by === account ? again.order : undefined}
@@ -86,10 +64,11 @@ export default function Trade() {
               refreshKey={refreshKey}
               placed={placed?.by === account ? placed.id : undefined}
               openBatch={batch.batch?.id}
+              left={batch.left}
               onAgain={(order) => setAgain({ by: account, order })}
               onChange={refresh}
             />
-            <Funds refreshKey={refreshKey} onChange={refresh} />
+            <Funds balances={balances} onChange={refresh} />
           </div>
           <div className="d-batch">
             <BatchPanel state={batch} onChange={refresh} />
