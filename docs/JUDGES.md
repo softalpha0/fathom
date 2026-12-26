@@ -1,12 +1,27 @@
 # Testnet evidence
 
-**Live app: [fathom-ten-xi.vercel.app](https://fathom-ten-xi.vercel.app/)**. No wallet needed to [step through a recorded order](https://fathom-ten-xi.vercel.app/#recorded-order).
+**Live app: [fathom-ten-xi.vercel.app](https://fathom-ten-xi.vercel.app/)**. The quickest way in: open [Trade](https://fathom-ten-xi.vercel.app/trade) and press **Try as a guest, no wallet needed** ([the steps](#first-way-try-as-a-guest-no-wallet-needed)). Or [step through a recorded order](https://fathom-ten-xi.vercel.app/#recorded-order) without trading.
 
 BSC testnet (chain 97). `pnpm verify` re-checks every contract and transaction here against the chain, with no keys, and checks on chain that the live vault is finalised.
 
 ## Walkthrough of the site
 
-The site is at [fathom-ten-xi.vercel.app](https://fathom-ten-xi.vercel.app/). It works in a desktop browser with MetaMask (or Rabby, OKX) and on a phone inside a wallet app's browser (MetaMask, Trust, OKX). Use a fresh wallet if you like: nothing needs to be in it before step 2.
+There are two ways to try it. Both trade on the same live contracts, with test tokens that have no value.
+
+### First way: Try as a guest, no wallet needed
+
+It works in an ordinary browser, on a phone or a computer. There is nothing to install and no wallet pop-ups. Allow about 4 to 5 minutes from deposit to result, because a batch closes every 5 minutes; if you wait for the next batch, it takes longer.
+
+1. **Start.** Open [Trade](https://fathom-ten-xi.vercel.app/trade) and press **Try as a guest, no wallet needed**. Your browser makes a testnet wallet, and our guest service sends it a little tBNB for gas.
+2. **Get test tokens.** Press **Get test tokens and deposit**. The page signs each transaction for you, then moves to the order form.
+3. **Place your order.** Keep **Buy**, size 0.1 and the price marked "near the current price", and press **Place encrypted buy**. If the page says the batch is about to close, press **Wait for the next batch** first, so that the demo bot has time to answer.
+4. **See your result.** **My orders** counts down to the end of the batch. When it says **Your result is ready**, press **Decrypt**, and compare **What the public sees** with **What you see**.
+
+The guest wallet's key stays in that browser. Never send real money to it. We pay for up to 3 guests per internet address in 24 hours, and a set number a day for everyone. If guest wallets are not available, the page says so: use the second way, or the recorded order. [docs/GUEST_WALLET.md](GUEST_WALLET.md) has the limits and the test on a real phone.
+
+### Second way: MetaMask
+
+It works in a desktop browser with MetaMask (or Rabby, OKX) and on a phone inside a wallet app's browser (MetaMask, Trust, OKX). Use a fresh wallet if you like: nothing needs to be in it before step 2. These steps also explain more of what each page shows.
 
 1. **Open the site.** Home opens with one recorded testnet order: switch between **Public sees** and **Alice sees** to compare ciphertext with the decrypted values. Below it, **Two traders, one difference** sets a real sandwich ("Real BSC case, mainnet") next to a different order on Fathom (testnet). Then **See a real order, no wallet needed** steps through one recorded batch: order, match, settle, fill, each with its transaction. Click **Start trading** to place your own.
 2. **Connect.** Click **Connect wallet**, approve, then **Switch to BSC testnet** (the wallet adds the network if it doesn't have it). The **Gas** line at the top of the Trade page shows your tBNB, which only pays network fees. If it says that may not be enough, follow its link to the BNB Chain testnet faucet, get tBNB, and reload.

@@ -1,6 +1,6 @@
 # Guest wallet: try Fathom without MetaMask
 
-Status, 25 Dec 2026: **the service runs on Railway** ([status](https://fathom-guest-production.up.railway.app/status)), and Railway's visitor address passed our check. One new guest went from the first tap to a decrypted fill with it, from the page on our PC at phone size. Not tested: a real phone.
+Status, 26 Dec 2026: **the service runs on Railway** ([status](https://fathom-guest-production.up.railway.app/status)), and Railway's visitor address passed our check. One new guest went from the first tap to a decrypted fill with it, from the page on our PC at phone size. A guest on a real iPhone also traded and decrypted a fill ([the test](#the-real-phone-test)).
 
 A visitor presses **Try as a guest, no wallet needed**. Their browser makes a wallet, our guest service sends it 0.001 tBNB for gas, and they trade as usual: test tokens, deposit, order, decrypt. There are no wallet pop-ups.
 
