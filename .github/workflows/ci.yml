@@ -40,6 +40,8 @@ jobs:
         run: node --test test/DecryptNotReady.ts
       - name: Meme market service (never waits for Zama's relayer, own wallet only, read-only status)
         run: node --test services/meme/service.test.ts
+      - name: Guest service (nobody is paid twice, every limit, no address kept or logged)
+        run: node --test services/guest/guests.test.ts
       - name: Meme page (token amounts and prices, when it is paused, whether the service is running)
         run: node --test test/meme/Page.ts
       - name: Proof table in sync with evidence/data
@@ -101,6 +103,18 @@ jobs:
           }
           refuses 'MEME_BOT_PRIVATE_KEY is not set'
           refuses 'no wallet yet\|not to the service' -e MEME_BOT_PRIVATE_KEY="$(openssl rand -hex 32)"
+      - name: The guest service's image, with the same checks
+        run: |
+          docker build -t fathom-guest -f services/guest/Dockerfile .
+          docker run --rm fathom-guest sh -c 'test ! -e .env && test ! -e .git'
+          refuses() {
+            want="$1"; shift
+            if out=$(docker run --rm "$@" fathom-guest 2>&1); then echo "it ran"; exit 1; fi
+            echo "$out"
+            echo "$out" | grep -q "$want"
+          }
+          refuses 'GUEST_WALLET_PRIVATE_KEY is not set'
+          refuses 'GUEST_WALLET_ADDRESS is not set' -e GUEST_WALLET_PRIVATE_KEY="$(openssl rand -hex 32)"
 
   slither:
     runs-on: ubuntu-latest

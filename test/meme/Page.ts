@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
+import { clock, LATE_UNDER, LOOKS_EVERY, NEEDS_LEFT, ORDER_SECONDS, stepOf } from '../../web/lib/late.ts';
 import {
   MEME_DEFAULTS,
   MIN_UNITS,
@@ -113,5 +114,34 @@ void describe('whether the /meme page says someone takes the other side', () => 
   void it('never on an answer from something else', () => {
     for (const r of [undefined, null, 'ok', {}, { ...report(), service: 'fathom-bot' }])
       assert.equal(serviceStateOf(r), 'unknown');
+  });
+});
+
+void describe('an order too late for its batch, on /trade and /meme', () => {
+  void it('uses what the bot and the service really need', () => {
+    const needs = (file: string) =>
+      Number(/MIN_LEFT = (\d+)n/.exec(readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8'))?.[1]);
+    assert.equal(NEEDS_LEFT.bnb, needs('scripts/bots/trader.ts'));
+    assert.equal(NEEDS_LEFT.meme, needs('services/meme/config.ts'));
+  });
+
+  void it('leaves time to send the order, for the other side to see it, and to answer', () => {
+    for (const market of ['bnb', 'meme'] as const)
+      assert.ok(Number(LATE_UNDER[market]) >= ORDER_SECONDS + LOOKS_EVERY + NEEDS_LEFT[market], market);
+  });
+
+  void it('shows the countdown as minutes and seconds', () => {
+    assert.equal(clock(105n), '1:45');
+    assert.equal(clock(60n), '1:00');
+    assert.equal(clock(9n), '0:09');
+    assert.equal(clock(0n), '0:00');
+  });
+
+  void it("keeps the visitor's price, not its place on the ladder, when a new batch opens", () => {
+    assert.equal(stepOf([460n, 462n, 464n], 464n), 2);
+    assert.equal(stepOf([462n, 464n, 466n], 464n), 1);
+    assert.equal(stepOf([466n, 468n], 464n), undefined);
+    assert.equal(stepOf([466n], undefined), undefined);
+    assert.equal(stepOf(undefined, 464n), undefined);
   });
 });

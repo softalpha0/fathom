@@ -6,6 +6,7 @@ What it does, on every poll (10 s):
 
 - **Settles** every closed batch of the last 2 hours that has orders and is not settled yet. Anyone can settle; the bot just does it promptly.
 - **Counter-orders.** When someone else has an order in the open batch, it places one order of 0.1 cWBNBMock on the other side, so that order has something to match. Its sell limit is the lowest tick and its buy limit is above the top tick, so it always takes the reference price. Its size is encrypted like everyone else's. It never places more than one order per side per batch (the contract refuses a second one too), and none in a batch's last 45 seconds.
+  - **So the site says when an order may be too late.** On the Trade page that is under 120 seconds left: 60 to encrypt and send the order (seven orders on 25 Dec 2026 took 25 to 58 seconds from the button to the confirmed order, on our PC), 10 for the bot to look again, 45 for the bot, and 5 to spare. Confirming in a wallet such as MetaMask takes extra time that is not counted. "Wait for the next batch" is then the main button, and "Place it now anyway" stays, because another trader can still fill the order. The page never sends an order by itself.
 - **Tops up** its own vault from the open-mint test tokens when it holds less than 1 cWBNBMock or 1,000 cUSDCMock. It checks every 15 minutes, beside its trading (next section).
 - **Logs** each action with a timestamp and the transaction link.
 
