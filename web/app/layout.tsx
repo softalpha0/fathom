@@ -15,9 +15,9 @@ import './globals.css';
 const sans = Inter_Tight({ subsets: ['latin'], variable: '--font-sans' });
 const mono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-mono' });
 
-const title = 'Fathom: trade on BNB Chain without showing your order';
+const title = 'Fathom: trade without showing your hand';
 const description =
-  'A private batch market on BSC testnet. Order sizes, limits and balances stay encrypted with Zama FHE, so there is nothing to front-run.';
+  'A private market on BNB Chain, live on BSC testnet. Order sizes, price limits and balances stay encrypted with Zama FHE. Whether you buy or sell is public.';
 
 // The image of both cards is app/opengraph-image.tsx; the favicon is app/icon.svg.
 export const metadata: Metadata = {

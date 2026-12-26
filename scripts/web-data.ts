@@ -1,6 +1,6 @@
 // pnpm web:data: writes the public data the web app reads into web/generated/, from this repo's own records:
-// the live deployment, the contract ABIs, the two-traders comparison, one recorded testnet batch and the latest
-// testnet attack run.
+// the live deployment, the contract ABIs, the two-traders comparison, one recorded testnet batch, the latest testnet
+// attack run and the four numbers at the top of the home page.
 // Nothing secret: addresses, ABIs and public results only. `pnpm web:data --check` exits 1 if web/generated is
 // out of date (CI runs it).
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -119,11 +119,36 @@ const attacks = JSON.parse(readFileSync(join('evidence/data/testnet', runs.at(-1
   attacks: { number: number; name: string; held: boolean }[];
 };
 
+const SANDWICHES = 'evidence/fixtures/sandwiches.json';
+const MOCK = 'evidence/data/mock/tests.json';
+const sandwiches = JSON.parse(readFileSync(SANDWICHES, 'utf8')) as {
+  casesFound: number;
+  totalLossUsdInScan: string;
+  scanned: Record<'fromBlock' | 'toBlock' | 'fromTime' | 'toTime' | 'hours', string>;
+};
+const { reference100 } = JSON.parse(readFileSync(MOCK, 'utf8')) as {
+  reference100: { matched: number; batches: number };
+};
+const { fromBlock, toBlock, fromTime, toTime, hours } = sandwiches.scanned;
+
 const files: Record<string, unknown> = {
   'fathom.json': fathom,
   'meme.json': meme,
   'two-traders.json': JSON.parse(readFileSync('evidence/data/two-traders.json', 'utf8')) as unknown,
   'recorded-order.json': JSON.parse(readFileSync('evidence/data/recorded-order.json', 'utf8')) as unknown,
+  'results.json': {
+    sandwiches: {
+      record: SANDWICHES,
+      cases: sandwiches.casesFound,
+      lossUsd: sandwiches.totalLossUsdInScan,
+      hours: Number(hours),
+      fromBlock,
+      toBlock,
+      fromTime,
+      toTime,
+    },
+    reference: { record: MOCK, matched: reference100.matched, of: reference100.batches },
+  },
   'attacks.json': {
     source: `evidence/data/testnet/${runs.at(-1) ?? ''}`,
     startedAt: attacks.startedAt,
