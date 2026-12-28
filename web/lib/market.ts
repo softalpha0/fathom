@@ -143,15 +143,34 @@ export async function unsettledBatches(current: bigint, lookback = 24n, v: Venue
   });
 }
 
-/** The id the market gave an order, from the OrderPlaced event of its transaction. */
-export async function orderIdOf(hash: Hex, v: Venue = BNB): Promise<bigint | undefined> {
-  const { logs } = await publicClient.getTransactionReceipt({ hash });
+/**
+ * The order a transaction placed: its id, from the OrderPlaced event, and the ladder it landed on. The ladder is read
+ * in the order's own block. In an earlier block it can still be the one the contract only expected.
+ */
+export async function landedOrder(hash: Hex, v: Venue = BNB): Promise<{ id: bigint; prices?: bigint[] } | undefined> {
+  const { logs, blockNumber } = await publicClient.getTransactionReceipt({ hash });
   const [placed] = parseEventLogs({
     abi: v.marketAbi,
     eventName: 'OrderPlaced',
     logs: logs.filter((l) => isAddressEqual(l.address, v.market)),
   });
-  return (placed?.args as { orderId?: bigint } | undefined)?.orderId;
+  if (!placed) return undefined;
+  const { orderId: id, batchId } = placed.args as unknown as { orderId: bigint; batchId: bigint };
+  // The RPC node that answers may be a block behind the one that had the receipt: ask again.
+  for (let i = 0; i < 4; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 1500));
+    const ladder = await (
+      publicClient.readContract({
+        address: v.market,
+        abi: v.marketAbi,
+        functionName: 'batchLadder',
+        args: [batchId],
+        blockNumber,
+      }) as Promise<[bigint, bigint, number]>
+    ).catch(() => undefined);
+    if (ladder) return { id, prices: toLadder(ladder)?.prices };
+  }
+  return { id };
 }
 
 /** The orders a trader placed, newest first, from the last `scan` orders (multicall over orderInfo). */

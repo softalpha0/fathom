@@ -15,6 +15,7 @@ import { type Again, OrderForm } from '@/components/OrderForm';
 import { useBalances } from '@/components/useBalances';
 import { chain } from '@/lib/config';
 import { MEME, VenueContext } from '@/lib/venue';
+import type { Placed } from '@/lib/limit';
 import { useWallet } from '@/lib/wallet';
 
 export default function Meme() {
@@ -25,7 +26,7 @@ export default function Meme() {
   const { batch, left, pause } = state;
   const service = useService();
   const balances = useBalances(refreshKey, MEME);
-  const [placed, setPlaced] = useState<{ by: string; id: bigint }>();
+  const [placed, setPlaced] = useState<{ by: string; order: Placed }>();
   const [again, setAgain] = useState<{ by: string; order: Again }>();
 
   const ready = account && chainId === chain.id;
@@ -63,9 +64,9 @@ export default function Meme() {
                 pause={pause}
                 service={service}
                 again={again?.by === account ? again.order : undefined}
-                onPlaced={(id) => {
+                onPlaced={(order) => {
                   setAgain(undefined);
-                  if (id !== undefined) setPlaced({ by: account, id });
+                  if (order) setPlaced({ by: account, order });
                   refresh();
                 }}
               />
@@ -74,7 +75,7 @@ export default function Meme() {
               <MyOrders
                 key={account}
                 refreshKey={refreshKey}
-                placed={placed?.by === account ? placed.id : undefined}
+                placed={placed?.by === account ? placed.order : undefined}
                 openBatch={batch?.id}
                 left={left}
                 onAgain={(order) => setAgain({ by: account, order })}

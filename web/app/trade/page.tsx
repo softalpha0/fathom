@@ -11,6 +11,7 @@ import { MyOrders } from '@/components/MyOrders';
 import { type Again, OrderForm } from '@/components/OrderForm';
 import { useBalances } from '@/components/useBalances';
 import { chain } from '@/lib/config';
+import type { Placed } from '@/lib/limit';
 import { useWallet } from '@/lib/wallet';
 
 export default function Trade() {
@@ -20,7 +21,7 @@ export default function Trade() {
   const batch = useBatch(refreshKey);
   const bot = useBot();
   const balances = useBalances(refreshKey);
-  const [placed, setPlaced] = useState<{ by: string; id: bigint }>();
+  const [placed, setPlaced] = useState<{ by: string; order: Placed }>();
   const [again, setAgain] = useState<{ by: string; order: Again }>();
 
   const ready = account && chainId === chain.id;
@@ -51,9 +52,9 @@ export default function Trade() {
               batch={batch.batch}
               left={batch.left}
               again={again?.by === account ? again.order : undefined}
-              onPlaced={(id) => {
+              onPlaced={(order) => {
                 setAgain(undefined);
-                if (id !== undefined) setPlaced({ by: account, id });
+                if (order) setPlaced({ by: account, order });
                 refresh();
               }}
             />
@@ -62,7 +63,7 @@ export default function Trade() {
             <MyOrders
               key={account}
               refreshKey={refreshKey}
-              placed={placed?.by === account ? placed.id : undefined}
+              placed={placed?.by === account ? placed.order : undefined}
               openBatch={batch.batch?.id}
               left={batch.left}
               onAgain={(order) => setAgain({ by: account, order })}

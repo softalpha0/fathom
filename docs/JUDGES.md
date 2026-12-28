@@ -124,6 +124,19 @@ Amounts are in units of 0.000001 token. Alice then placed a buy in batch 1, whic
 
 Earlier attempts on the same day stopped on errors in the runner script itself (a stale RPC read, `eth_getLogs` refused by the RPC, the relayer briefly unreachable), before writing a record. No attack failed in them. Their transactions are on chain from the same wallets, but they are not part of the evidence.
 
+## Known limits
+
+The full list is in the [README](../README.md#known-limits). One of them can show up while you try the site:
+
+**A limit can move while an order is on its way.** An order carries its limit as a step on the batch's price ladder, not as a price, and the batch's first order fixes that ladder at the feed price in its own block.
+
+- **A real case:** order 83, in batch 1806 on 28 Dec 2026. The trader chose $460. The feed moved from $456.64 to $458.23 at 16:47:53 UTC, before the order landed. It was the batch's first order, so the ladder started at $448 instead of $446, and the same step meant $462.
+- **What the website does:** it reads the prices again after encrypting, just before it sends. If the step no longer means the chosen price, it sends nothing and asks you to place the order again. After the order lands, it reads the ladder in that block. If the limit still differs, it shows the real one with a Cancel button.
+- **What is left:** the prices can still move between that last check and the order's block, for example while a wallet waits for you to confirm. The website lowers the risk but can't remove it.
+- **The real fix:** a future contract should take the ladder the trader expects, and refuse the order if it differs. The live contracts are final, so this needs new ones.
+
+Both markets work this way. [test/OrderLimit.ts](../test/OrderLimit.ts) runs the website's checks against both contracts.
+
 ## Previous deployments
 
 Kept so their transactions stay checkable; `pnpm verify` still covers them.
