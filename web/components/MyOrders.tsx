@@ -8,6 +8,7 @@ import { addressUrl, short } from '@/lib/config';
 import { DECRYPTING, decryptHandles } from '@/lib/fhe';
 import { paysWith, zeroSize } from '@/lib/funding';
 import { clock, orderStage } from '@/lib/late';
+import { movedLimit, type Placed } from '@/lib/limit';
 import { type OrderView, readOrder, readOrdersOf } from '@/lib/market';
 import { useVenue, type Venue } from '@/lib/venue';
 import { useWallet } from '@/lib/wallet';
@@ -33,6 +34,53 @@ const statusAt = (v: Venue) => (o: OrderView) =>
       : 'waiting for the batch to settle';
 
 const isSet = (h: Hex) => BigInt(h) !== 0n;
+
+/** The prices moved while the order was on its way, so its limit is not the one the visitor chose. */
+function LimitMoved({
+  o,
+  chosen,
+  real,
+  act,
+  onCancel,
+}: {
+  o: OrderView;
+  chosen: bigint;
+  real: bigint;
+  act: ReturnType<typeof useAction>;
+  onCancel: () => void;
+}) {
+  const v = useVenue();
+  const box = useRef<HTMLDivElement>(null);
+  // On a phone the visitor is still at the order form, above this.
+  useEffect(() => {
+    box.current?.scrollIntoView({ block: 'center' }); // returns a promise in newer browsers: an effect must not
+  }, []);
+  return (
+    <div ref={box}>
+      <div className="status err moved" role="alert">
+        <b>
+          Your limit is {v.price(real)}, not {v.price(chosen)}
+        </b>
+        <span>
+          The prices moved as order {o.id.toString()} landed.{' '}
+          {o.cancelled
+            ? 'It is cancelled now, so it will not trade.'
+            : `It ${o.batch.settled ? (o.isBuy ? 'could pay' : 'could sell for') : o.isBuy ? 'can pay' : 'can sell for'} ${o.isBuy ? 'up to' : 'as little as'} ${v.price(real)} ${v.per}. ${
+                o.batch.settled
+                  ? 'Its batch has settled, so it can no longer be cancelled.'
+                  : 'If you cancel, the funds it locked come back to your balance, and you can order again in the next batch.'
+              }`}
+        </span>
+        {!o.cancelled && !o.batch.settled && (
+          <button onClick={onCancel} disabled={act.busy}>
+            {act.busy ? 'Cancelling…' : `Cancel order ${o.id}`}
+          </button>
+        )}
+      </div>
+      <Status s={act} />
+    </div>
+  );
+}
 
 /** What the public counts say about a match. Known before decrypting, and to everyone. */
 function OtherSide({ o, closed, onAgain }: { o: OrderView; closed: boolean; onAgain: () => void }) {
@@ -101,7 +149,7 @@ export function MyOrders({
 }: {
   refreshKey: number;
   /** The order just placed on this page: it becomes the selected one. */
-  placed?: bigint;
+  placed?: Placed;
   /** The batch taking orders now: an earlier one has closed. */
   openBatch?: bigint;
   /** Seconds until that batch closes. */
@@ -117,6 +165,8 @@ export function MyOrders({
   const [orders, setOrders] = useState<OrderView[]>();
   const [selected, setSelected] = useState<bigint>();
   const [clear, setClear] = useState<Record<string, Clear>>({});
+  const [sent, setSent] = useState<Record<string, Placed>>({}); // the orders of this visit, with the limits chosen for them
+  const placedId = placed?.id;
   const reveal = useAction();
   const owner = useRef<HTMLDivElement>(null);
   const [revealing, setRevealing] = useState<bigint>(); // the order that `reveal` is about
@@ -126,16 +176,18 @@ export function MyOrders({
     if (!account) return;
     const list = await readOrdersOf(account, undefined, v);
     // The RPC node that answers may be a block behind the one that confirmed the order.
-    if (placed !== undefined && !list.some((x) => x.id === placed)) {
-      const mine = await readOrder(placed, v).catch(() => undefined);
+    if (placedId !== undefined && !list.some((x) => x.id === placedId)) {
+      const mine = await readOrder(placedId, v).catch(() => undefined);
       if (mine && mine.trader.toLowerCase() === account.toLowerCase()) list.unshift(mine);
     }
     setOrders(list);
     setSelected((s) => s ?? list[0]?.id);
-  }, [account, placed, v]);
+  }, [account, placedId, v]);
 
   useEffect(() => {
-    if (placed !== undefined) setSelected(placed);
+    if (!placed) return;
+    setSelected(placed.id);
+    setSent((all) => ({ ...all, [placed.id.toString()]: placed }));
   }, [placed]);
 
   useEffect(() => {
@@ -163,6 +215,8 @@ export function MyOrders({
   const isCreator = account.toLowerCase() === v.creator?.toLowerCase();
   const c = o && clear[o.id.toString()];
   const nothing = c && zeroSize(c);
+  const mine = o && sent[o.id.toString()];
+  const moved = o && mine && movedLimit({ ...mine, prices: mine.prices ?? o.ladder?.prices });
   // With nobody on the other side the result is public: OtherSide says it.
   const stage =
     o &&
@@ -243,6 +297,16 @@ export function MyOrders({
               </option>
             ))}
           </select>
+          {mine && moved !== undefined && (
+            <LimitMoved
+              key={o.id.toString()}
+              o={o}
+              chosen={mine.price}
+              real={moved}
+              act={act}
+              onCancel={() => void cancel(o)}
+            />
+          )}
           {(stage === 'counting' || stage === 'settling') && (
             <div className="countdown">
               <p>
@@ -393,7 +457,7 @@ export function MyOrders({
                 )}
               </div>
               <Status s={revealing === o.id ? reveal : NONE} />
-              <Status s={act} />
+              {moved === undefined && <Status s={act} />}
             </div>
           </div>
         </>

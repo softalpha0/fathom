@@ -1053,7 +1053,8 @@ p.status.err {
   letter-spacing: -0.03em;
   line-height: 1;
 }
-.status.ready button {
+.status.ready button,
+.status.moved button {
   margin-top: 8px;
 }
 /* The meme market: what is public, and what the token is */

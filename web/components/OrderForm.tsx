@@ -6,7 +6,8 @@ import { type Asset, erc20Abi, publicClient } from '@/lib/config';
 import { midTick } from '@/lib/defaults';
 import { encryptValues } from '@/lib/fhe';
 import { clock, stepOf } from '@/lib/late';
-import { type BatchView, orderIdOf, readBatch, readMemePrice } from '@/lib/market';
+import { movedLimit, type Placed, sendAtPrice } from '@/lib/limit';
+import { type BatchView, landedOrder, readBatch, readMemePrice } from '@/lib/market';
 import { type Pause, PER_SIDE } from '@/lib/meme-rules';
 import type { ServiceState } from '@/lib/meme-status';
 import { locks, paysWith } from '@/lib/funding';
@@ -57,10 +58,10 @@ export function OrderForm({
   /** Set by "Try again" on an unfilled order: fills in this form. It sends nothing. */
   again?: Again;
   balances: Balances;
-  /** Called after a deposit. */
+  /** Called after a deposit, and when the page's prices are out of date. */
   onChange: () => void;
-  /** Called with the new order's id (undefined if its receipt could not be read again). */
-  onPlaced: (id?: bigint) => void;
+  /** Called with the new order (undefined if its receipt could not be read again). */
+  onPlaced: (order?: Placed) => void;
 }) {
   const { account, guest, write, sdk } = useWallet();
   const v = useVenue();
@@ -199,10 +200,8 @@ export function OrderForm({
       const now = await balances.check(asset, least);
       if (now === 'never' || now === 'short')
         throw new Error(`Nothing was sent: you have no ${token.symbol} to ${side} with. Deposit first.`);
-      // The limit is sent as a tick index. If a new batch opened since the page loaded, its ladder can differ:
-      // map the chosen dollar price onto the ladder the order will actually use.
       const price = ladder.prices[chosen];
-      const fresh = await readBatch(undefined, v);
+      setLimit(price); // keep showing it, even if the ladder moves while this runs or nothing is sent
       // Meme market: nothing is signed if the order would be refused, or could not settle.
       const checkOpen = async (b: BatchView) => {
         const now = (await readMemePrice(v, b)).pause;
@@ -210,34 +209,39 @@ export function OrderForm({
         if ((isBuy ? b.buys : b.sells).length >= PER_SIDE)
           throw new Error(`This batch already has ${PER_SIDE} ${isBuy ? 'buy' : 'sell'} orders. Try the next one.`);
       };
-      if (v.creator) await checkOpen(fresh);
-      const index = fresh.ladder?.prices.indexOf(price) ?? -1;
-      if (index < 0)
-        throw new Error(`A new batch opened and ${v.price(price)} is not on its price ladder. Pick a price again.`);
-      step('Encrypting size and limit in your browser (this can take a few seconds)…');
-      const { handles, inputProof } = await encryptValues(await sdk(), MARKET, account, [
-        { value: units, type: 'euint64' },
-        { value: BigInt(index), type: 'euint8' },
-      ]);
-      if (v.creator) {
-        // The limit is a step on this batch's ladder, and the next batch has its own.
-        const after = await readBatch(undefined, v);
-        await checkOpen(after);
-        if (after.id !== fresh.id && after.ladder?.prices[index] !== price)
-          throw new Error(
-            'A new batch opened while your order was being encrypted, so nothing was sent. Place it again.',
-          );
-      }
-      step('Sending the order: only ciphertext and a proof leave your browser…');
-      const hash = await write(MARKET, marketAbi, 'placeOrder', [isBuy, handles[0], handles[1], inputProof]);
-      tx('placeOrder', hash);
-      setInBatch(slot(fresh.id));
-      // The order is on chain either way: failing to look up its id must not look like a failed order.
-      const id = await orderIdOf(hash, v).catch(() => undefined);
-      onPlaced(id);
-      return id === undefined
-        ? 'Order placed. Open it under "My orders" to compare what the public sees with what you see.'
-        : `Order ${id} placed. It is open under "My orders": compare what the public sees with what you see.`;
+      const { step: tick, sent: hash } = await sendAtPrice({
+        price,
+        show: v.price,
+        read: () => readBatch(undefined, v),
+        check: v.creator ? checkOpen : undefined,
+        encrypt: async (tick) => {
+          step('Encrypting size and limit in your browser (this can take a few seconds)…');
+          return encryptValues(await sdk(), MARKET, account, [
+            { value: units, type: 'euint64' },
+            { value: BigInt(tick), type: 'euint8' },
+          ]);
+        },
+        send: async ({ handles, inputProof }, now) => {
+          step('Sending the order: only ciphertext and a proof leave your browser…');
+          const sent = await write(MARKET, marketAbi, 'placeOrder', [isBuy, handles[0], handles[1], inputProof]);
+          tx('placeOrder', sent);
+          setInBatch(slot(now.id));
+          return sent;
+        },
+      }).catch((e: unknown) => {
+        onChange(); // show the prices as they are now
+        throw e;
+      });
+      // The order is on chain either way: failing to look it up must not look like a failed order.
+      const landed = await landedOrder(hash, v).catch(() => undefined);
+      const order = landed && { ...landed, step: tick, price };
+      setLimit(limit);
+      onPlaced(order);
+      if (!order) return 'Order placed. Open it under "My orders" to check its limit.';
+      const real = movedLimit(order);
+      if (real !== undefined)
+        return `Order ${order.id} placed, but its limit is ${v.price(real)}, not ${v.price(price)}: the prices moved as it landed. You can cancel it under "My orders".`;
+      return `Order ${order.id} placed. It is open under "My orders": compare what the public sees with what you see.`;
     });
   };
 
