@@ -6,7 +6,9 @@
 
 **Who it's for:** large traders and OTC desks, funds that move big positions, and active traders who get copied or sandwiched. An auditor can be given a view of a trader's fills and balances, and nothing more.
 
-**Live app: [fathom-ten-xi.vercel.app](https://fathom-ten-xi.vercel.app/)**. It runs on BSC testnet (chain 97) with test tokens that have no value. Built with Zama FHE for the BNB Privacy Hackathon, for the Zama and Four.meme tracks.
+**Live app: [fathom-ten-xi.vercel.app](https://fathom-ten-xi.vercel.app/)** · **[Watch the 2-minute demo](https://youtu.be/pmLwVPu2m84)**
+
+Fathom runs on BSC testnet (chain 97) with test tokens that have no value. Built with Zama FHE for the BNB Privacy Hackathon, for the Zama and Four.meme tracks.
 
 **A second market, at [/meme](https://fathom-ten-xi.vercel.app/meme):** holders of a launched token trade privately, while the fills of the wallet that created the token become public when a batch settles. It uses our own test token on testnet, which is not a token on Four.meme. [How it works, and its limits](docs/FOURMEME.md).
 
@@ -45,9 +47,7 @@ Batches close every 5 minutes, so waiting for the next one takes longer. In a hu
 
 ## Demo video
 
-<!-- Put the video link here, in place of the next line. -->
-
-Coming soon.
+[Watch the 2-minute demo on YouTube](https://youtu.be/pmLwVPu2m84) (2:08).
 
 ## Check it yourself
 
